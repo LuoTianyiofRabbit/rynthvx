@@ -8,6 +8,7 @@ default-run = "rynthvx"
 authors = ["ItsPoofy <ItsPoofy@github.com>"]
 description = "RynthVX: a singing voice and instrument synthesis engine built with Rust and egui."
 homepage = "https://github.com/ItsPoofy/rynthvx"
+license = "MIT" 
 
 [features]
 # Opt-in CPU timing spans; absent from normal editor builds.
