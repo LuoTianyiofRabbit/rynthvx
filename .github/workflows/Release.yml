@@ -1,7 +1,7 @@
-name: Build and Release MSI
-
 on:
   push:
+    branches:
+      - main          # 或 master，按你的默认分支改
     tags:
       - 'v*'
   workflow_dispatch:
@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要完整历史才能算 SHA（其实 HEAD 即可，但保险）
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -43,30 +45,27 @@ jobs:
         run: |
           cargo wix --no-build --nocapture
 
-          # 获取完整 SHA 和短 SHA
           $fullSha = (git rev-parse HEAD).Trim()
           $shortSha = $fullSha.Substring(0, 7)
 
           $msi = Get-ChildItem "target/wix/*.msi" | Select-Object -First 1
           Write-Host "MSI generated: $($msi.FullName)"
 
-          # 统一使用短 SHA 命名产物
           $newName = "rynthvx-${{ steps.version.outputs.version }}-$shortSha-x86_64.msi"
           Rename-Item $msi.FullName $newName
           Write-Host "Renamed to: $newName"
 
-          # 将变量输出给后续步骤使用
           "msi_path=target/wix/$newName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "msi_name=$newName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "full_sha=$fullSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "short_sha=$shortSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
+      # ---------- 场景 1：tag / 手动 → 创建 Release ----------
       - name: Upload MSI to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          # Tag 使用短 SHA，避免标签名过长
           tag_name: v${{ steps.version.outputs.version }}-${{ steps.msi.outputs.short_sha }}
-          # 标题仅显示短 SHA
           name: RynthVX ${{ steps.version.outputs.version }} (${{ steps.msi.outputs.short_sha }})
           body: |
             RynthVX ${{ steps.version.outputs.version }} 独立构建产物。
@@ -80,3 +79,12 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ---------- 场景 2：普通分支 push → 只上传 artifact（不建 tag/Release） ----------
+      - name: Upload MSI as artifact
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: rynthvx-msi-${{ steps.msi.outputs.short_sha }}
+          path: ${{ steps.msi.outputs.msi_path }}
+          retention-days: 30
