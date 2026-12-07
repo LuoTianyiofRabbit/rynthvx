@@ -45,12 +45,21 @@ jobs:
         id: msi
         shell: pwsh
         run: |
-          cargo wix --no-build --nocapture
+          # 获取主包名，用于 cargo wix 的 -p 参数
+          $pkgName = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].name
+          Write-Host "Package name: $pkgName"
+
+          # 显式指定包名，解决 Workspace detected 错误
+          cargo wix --no-build --nocapture -p $pkgName
 
           $fullSha = (git rev-parse HEAD).Trim()
           $shortSha = $fullSha.Substring(0, 7)
 
           $msi = Get-ChildItem "target/wix/*.msi" | Select-Object -First 1
+          if (-not $msi) {
+            Write-Error "MSI file not found. cargo wix may have failed."
+            exit 1
+          }
           Write-Host "MSI generated: $($msi.FullName)"
 
           $newName = "rynthvx-${{ steps.version.outputs.version }}-$shortSha-x86_64.msi"
