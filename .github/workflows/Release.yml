@@ -37,7 +37,7 @@ jobs:
       - name: Install cargo-wix
         run: cargo install cargo-wix --version "^0.3" --locked
 
-      - name: Build MSI
+      - name: Build MSI with commit hash
         id: msi
         shell: pwsh
         run: |
@@ -49,7 +49,7 @@ jobs:
           $msi = Get-ChildItem "target/wix/*.msi" | Select-Object -First 1
           Write-Host "MSI generated: $($msi.FullName)"
 
-          # 重命名：rynthvx-<version>-<sha>-x86_64.msi
+          # 唯一产物命名：rynthvx-<version>-<sha>-x86_64.msi
           $newName = "rynthvx-${{ steps.version.outputs.version }}-$sha-x86_64.msi"
           Rename-Item $msi.FullName $newName
           Write-Host "Renamed to: $newName"
