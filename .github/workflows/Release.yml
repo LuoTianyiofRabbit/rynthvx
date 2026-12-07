@@ -1,6 +1,5 @@
 name: Build and Release MSI
 
-
 on:
   push:
     branches:
