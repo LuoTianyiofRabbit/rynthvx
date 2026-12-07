@@ -30,13 +30,25 @@ pub fn shortcuts(app: &mut App, ctx: &Context) {
     {
         return;
     }
+    let is_instrument = app.editor.current_track().is_instrument();
     let actions = ctx.input_mut(|input| {
         let mut actions = Vec::new();
         let mut space = false;
         input.events.retain(|event| {
+            if is_instrument && matches!(event, Event::Text(text) if text == "*") {
+                actions.push(Action::Record);
+                return false;
+            }
             if let Event::Key { key, modifiers, pressed, repeat, .. } = event
                 && let Some(action) = action(&app.preferences.shortcuts, *key, *modifiers)
             {
+                if matches!(action, Action::Record)
+                    && is_instrument
+                    && *key == Key::R
+                    && *modifiers == Modifiers::NONE
+                {
+                    return true;
+                }
                 space |= *key == Key::Space;
                 if *pressed && !*repeat {
                     actions.push(action);
@@ -54,10 +66,15 @@ pub fn shortcuts(app: &mut App, ctx: &Context) {
         match action {
             Action::Toggle => {
                 app.stop_midi_recording(true);
-                app.editor.transport.toggle();
+                if !app.plugin_requests_host_play_toggle() {
+                    app.editor.transport.toggle();
+                }
             }
             Action::Stop => {
                 app.stop_midi_recording(true);
+                if app.is_host_transport_linked() {
+                    app.host.push_command(crate::plugin::HostCommand::RequestHostPlayback(false));
+                }
                 app.editor.transport.stop();
             }
             Action::Record => {
@@ -67,10 +84,16 @@ pub fn shortcuts(app: &mut App, ctx: &Context) {
                     app.toggle_midi_recording();
                 }
             }
-            Action::End => app.editor.transport.position = app.editor.project.end(),
+            Action::End => {
+                let end_pos = app.editor.project.end();
+                app.editor.transport.position = end_pos;
+                let secs = app.editor.project.time.seconds_at(end_pos);
+                app.plugin_seek_to(secs);
+            }
             Action::ToggleLoop => {
                 app.editor.transport.looping = !app.editor.transport.looping;
                 app.preferences.looping = app.editor.transport.looping;
+                app.plugin_set_loop(app.editor.transport.looping);
             }
             Action::ToggleMetronome => {
                 let next = !app.synthesis.metronome_enabled();

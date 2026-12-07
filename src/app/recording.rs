@@ -57,7 +57,11 @@ impl App {
         {
             return;
         }
-        if let Err(error) = self.synthesis.set_midi_input(&self.preferences.midi_input) {
+        let midi_input = self
+            .preferences
+            .active_midi_input(self.host.is_plugin())
+            .to_owned();
+        if let Err(error) = self.synthesis.set_midi_input(&midi_input) {
             self.error = Some(error);
             return;
         }
@@ -183,6 +187,8 @@ impl App {
         ) {
             self.error = Some(error);
         }
+        crate::ui::lanes::parameter_deactivate(self);
+        self.phoneme_focus = None;
         self.status = format!("Recorded {count} MIDI notes.");
     }
 }

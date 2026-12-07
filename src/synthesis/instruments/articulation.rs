@@ -1,20 +1,70 @@
 /// One model vocabulary row: (feature channel, R3 articulation id, feature value).
 pub type Row = (usize, u32, f32);
 
-/// Articulation vocabularies of an Inst model.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+/// Articulation vocabularies of an instrument model.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Vocabularies {
-    /// 21-channel vocabulary without timbre-only techniques (bow position, mutes): pitch encoder input.
+    /// Channel count fallback when `pitch_channels` or `latent_channels` are omitted.
+    #[serde(default = "Vocabularies::default_main_channels")]
+    pub main_channels: usize,
+    /// Pitch encoder articulation channel width (`21` on v100/v101b1, wider on v101).
+    #[serde(default)]
+    pub pitch_channels: usize,
+    /// Latent encoder articulation channel width (`21` on v100/v101b1, wider on v101).
+    #[serde(default)]
+    pub latent_channels: usize,
+    /// Pitch encoder articulation vocabulary (timbre-only techniques excluded).
     pub pitch: Vec<Row>,
-    /// 21-channel vocabulary with every technique: latent encoder input.
+    /// Latent encoder articulation vocabulary (all supported techniques).
     pub latent: Vec<Row>,
     /// 16-channel vocabulary of the auxiliary timing and articulation models.
     pub auxiliary: Vec<Row>,
 }
 
+impl Default for Vocabularies {
+    fn default() -> Self {
+        Self {
+            main_channels: Self::MAIN_CHANNELS,
+            pitch_channels: Self::MAIN_CHANNELS,
+            latent_channels: Self::MAIN_CHANNELS,
+            pitch: Vec::new(),
+            latent: Vec::new(),
+            auxiliary: Vec::new(),
+        }
+    }
+}
+
 impl Vocabularies {
     pub const MAIN_CHANNELS: usize = 21;
     pub const AUXILIARY_CHANNELS: usize = 16;
+
+    const fn default_main_channels() -> usize {
+        Self::MAIN_CHANNELS
+    }
+
+    pub fn main_channels(&self) -> usize {
+        if self.main_channels == 0 {
+            Self::MAIN_CHANNELS
+        } else {
+            self.main_channels
+        }
+    }
+
+    pub fn pitch_channels(&self) -> usize {
+        if self.pitch_channels == 0 {
+            self.main_channels()
+        } else {
+            self.pitch_channels
+        }
+    }
+
+    pub fn latent_channels(&self) -> usize {
+        if self.latent_channels == 0 {
+            self.main_channels()
+        } else {
+            self.latent_channels
+        }
+    }
 
     /// R3 articulation names any of the model inputs accepts.
     pub fn supported(&self) -> Vec<String> {

@@ -134,11 +134,12 @@ impl Runtime {
         self.instrumentals.reconcile(project, &self.repaint);
         if self.last_revision == Some(revision)
             && self.last_audio_generation == self.instrumentals.generation
+            && self.last_time.as_ref() == Some(&project.time)
         {
-            if self.instruments_changed {
+            if self.instruments_changed || self.instruments.needs_sync() {
                 self.instruments_changed=false;
                 if self.instruments.needs_sync() {
-                    self.instruments.sync(project,self.library.settings.instruments.clone(),self.library.settings.experiments.zero_gru_weights,&self.repaint);
+                    self.instruments.sync(project,self.library.settings.instruments.clone(),self.library.settings.experiments.zero_gru_weights,pitch_preview,&self.repaint);
                 }
                 self.prepare_recordings(project);
                 self.refresh_playback();
@@ -146,7 +147,7 @@ impl Runtime {
             return;
         }
         self.instruments_changed=false;
-        self.instruments.sync(project,self.library.settings.instruments.clone(),self.library.settings.experiments.zero_gru_weights,&self.repaint);
+        self.instruments.sync(project,self.library.settings.instruments.clone(),self.library.settings.experiments.zero_gru_weights,pitch_preview,&self.repaint);
         self.reconcile_voices(project);
         let identities: BTreeMap<_, _> = self
             .routes
@@ -198,6 +199,7 @@ impl Runtime {
                 })
         });
         self.last_revision = Some(revision);
+        self.last_time = Some(project.time.clone());
         self.last_audio_generation = self.instrumentals.generation;
         self.request_serial = self.request_serial.wrapping_add(1);
         self.project_error = None;

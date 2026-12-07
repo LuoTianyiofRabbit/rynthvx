@@ -94,29 +94,3 @@ fn native_label(key: &str) -> &str {
     }
     value
 }
-pub fn toolbar(app: &mut App, ui: &mut eframe::egui::Ui) {
-    use crate::ui::{
-        icons::{Icon, IconButton},
-        piano::Tool,
-    };
-    for (tool, icon, label) in [
-        (Tool::NoteSelect, Icon::NoteSelect, "Select Notes"),
-        (Tool::NoteDraw, Icon::NoteDraw, "Draw Notes"),
-    ] {
-        if ui
-            .add(
-                IconButton::new(icon, crate::i18n::t(label))
-                    .framed()
-                    .selected(app.piano_tool == tool),
-            )
-            .clicked()
-        {
-            app.commit_lyric();
-            app.piano_tool = tool;
-        }
-    }
-    ui.add_enabled(
-        false,
-        IconButton::new(Icon::PitchDraw, crate::i18n::t("Pitch")),
-    );
-}

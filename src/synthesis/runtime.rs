@@ -77,6 +77,7 @@ pub struct Runtime {
     phonemes: BTreeMap<OwnerId, crate::synthesis::rendered::PhonemeSnapshot>,
     export: Option<Receiver<Result<Vec<PathBuf>, String>>>,
     last_revision: Option<u64>,
+    last_time: Option<crate::model::TimeAxis>,
     request_serial: u64,
     desired_playing: bool,
     desired_seconds: f64,
@@ -88,6 +89,7 @@ pub struct Runtime {
     last_voice_polled: Option<VoiceSelection>,
     instruments_changed: bool,
     diagnostics: diagnostics::PipelineDiagnostics,
+    plugin_host: Option<std::sync::Arc<crate::plugin::PluginHostBridge>>,
 }
 
 impl Runtime {
@@ -125,6 +127,7 @@ impl Runtime {
             phonemes: BTreeMap::new(),
             export: None,
             last_revision: None,
+            last_time: None,
             request_serial: 0,
             desired_playing: false,
             desired_seconds: 0.0,
@@ -135,11 +138,22 @@ impl Runtime {
             last_voice_polled: None,
             instruments_changed: false,
             diagnostics: Default::default(),
+            plugin_host: None,
             repaint,
         }
     }
 
+    pub fn set_plugin_host(&mut self, host: std::sync::Arc<crate::plugin::PluginHostBridge>) {
+        self.playback.set_plugin_host(std::sync::Arc::clone(&host));
+        if host.is_plugin() {
+            self.plugin_host = Some(host);
+        }
+    }
+
     pub fn poll(&mut self) {
+        if let Some(host) = &self.plugin_host {
+            host.audio.drain_retired();
+        }
         let playhead = self.playback_clock(self.desired_playing).unwrap_or(self.desired_seconds);
         if self.instruments.poll(&self.repaint, (playhead * 48000.) as i64){self.instruments_changed=true;}
         self.render_wake.begin_poll();
@@ -191,6 +205,7 @@ impl Runtime {
             self.effects.forget_sources(voice.plan.requests.keys().copied());
         }
         self.last_revision = None;
+        self.last_time = None;
         self.export_owners
             .retain(|owner| self.routes.get(&owner.owner.reference()) != Some(key));
         self.morphs.dirty = true;
@@ -198,6 +213,9 @@ impl Runtime {
         self.refresh_playback();
     }
     pub fn reset_project(&mut self) {
+        self.last_revision = None;
+        self.last_time = None;
+        self.last_audio_generation = 0;
         self.instruments.reset();
         self.morphs.reset();
         self.effects=Default::default();

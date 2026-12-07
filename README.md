@@ -4,9 +4,9 @@
   <img src="assets/branding/app-icon.png" alt="RynthVX icon" width="96" height="96">
 </p>
 
-A singing voice and instrument synthesis engine built with Rust and egui.
+A singing voice and instrument synthesis engine built with Rust and egui, with VST3 and ARA2 plugin support.
 
-[Releases](https://github.com/ItsPoofy/rynthvx/releases) · [Setup guide](#resources-and-configuration) · [Report an issue](https://github.com/ItsPoofy/rynthvx/issues)
+[Releases](https://github.com/ItsPoofy/rynthvx/releases) · [Setup guide](#resources-and-configuration) · [Build guide](#build-and-run) · [中文指南](README.zh-CN.md) · [Report an issue](https://github.com/ItsPoofy/rynthvx/issues)
 
 ## Resources and configuration
 
@@ -71,6 +71,18 @@ Requires MSVC, the Windows SDK, and a graphics card that supports DirectX 12.
 ```powershell
 cargo run --release
 ```
+
+#### VST3 and ARA2 plugins
+
+Build, package, and install `RynthVX Plugin.vst3` and `RynthVX ARA.vst3` on Windows:
+
+```powershell
+cargo build --release -p rynthv_plugin_vst3 -p rynthv_ara_vst3
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile release
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install_vst3.ps1
+```
+
+Run `install_vst3.ps1` from an Administrator PowerShell prompt to copy the bundles from `target\vst3\` into `C:\Program Files\Common Files\VST3`.
 
 ### Linux
 
