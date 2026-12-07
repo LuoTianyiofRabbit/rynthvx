@@ -3,7 +3,7 @@ name: Build and Release MSI
 on:
   push:
     branches:
-      - main          # 或 master，按你的默认分支改
+      - master          
     tags:
       - 'v*'
   workflow_dispatch:
