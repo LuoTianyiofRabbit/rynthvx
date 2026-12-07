@@ -204,6 +204,8 @@
                           快捷方式独立组件：使用 HKCU 注册表项作为 KeyPath，
                           避免 ICE43（非广告快捷方式需要注册表 KeyPath）
                           和 ICE57（组件混用每用户与每机器数据）错误。
+                          快捷方式的 Target 使用 [#exe0] 引用已安装文件，
+                          确保安装时能正确解析目标路径。
                         -->
                         <Component Id='Shortcuts' Guid='*'>
                             <RegistryValue Root='HKCU'
@@ -216,7 +218,7 @@
                             <Shortcut Id='DesktopShortcut'
                                       Directory='DesktopFolder'
                                       Name='RynthVX'
-                                      Target='[Bin]rynthvx.exe'
+                                      Target='[#exe0]'
                                       WorkingDirectory='Bin'
                                       Icon='ProductICO'
                                       IconIndex='0'/>
@@ -224,7 +226,7 @@
                             <Shortcut Id='StartMenuShortcut'
                                       Directory='ProgramMenuFolder'
                                       Name='RynthVX'
-                                      Target='[Bin]rynthvx.exe'
+                                      Target='[#exe0]'
                                       WorkingDirectory='Bin'
                                       Icon='ProductICO'
                                       IconIndex='0'/>
