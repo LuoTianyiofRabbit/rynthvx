@@ -37,39 +37,42 @@ jobs:
       - name: Install cargo-wix
         run: cargo install cargo-wix --version "^0.3" --locked
 
-      - name: Build MSI with commit hash
+      - name: Build MSI with full commit hash
         id: msi
         shell: pwsh
         run: |
           cargo wix --no-build --nocapture
 
-          # 取当前 commit 的短哈希（7 位）
-          $sha = (git rev-parse --short=7 HEAD).Trim()
+          # 取当前 commit 的完整哈希
+          $sha = (git rev-parse HEAD).Trim()
+          # 取前 7 位短哈希用于文件名（如果你想文件名也用完整哈希，把 $shortSha 换成 $sha 即可）
+          $shortSha = $sha.Substring(0, 7)
 
           $msi = Get-ChildItem "target/wix/*.msi" | Select-Object -First 1
           Write-Host "MSI generated: $($msi.FullName)"
 
-          # 唯一产物命名：rynthvx-<version>-<sha>-x86_64.msi
-          $newName = "rynthvx-${{ steps.version.outputs.version }}-$sha-x86_64.msi"
+          # 唯一产物命名：rynthvx-<version>-<shortSha>-x86_64.msi
+          $newName = "rynthvx-${{ steps.version.outputs.version }}-$shortSha-x86_64.msi"
           Rename-Item $msi.FullName $newName
           Write-Host "Renamed to: $newName"
 
           "msi_path=target/wix/$newName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "full_sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Upload MSI to Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.version.outputs.version) }}
-          name: RynthVX ${{ steps.version.outputs.version }} (${{ steps.msi.outputs.sha }})
+          # 使用版本号+短SHA作为唯一的 Tag，确保每次运行都创建独立 Release
+          tag_name: v${{ steps.version.outputs.version }}-${{ github.sha }}
+          # 标题显示版本和完整 SHA
+          name: RynthVX ${{ steps.version.outputs.version }} (${{ github.sha }})
           body: |
-            RynthVX ${{ steps.version.outputs.version }} 构建产物。
+            RynthVX ${{ steps.version.outputs.version }} 独立构建产物。
 
             - 版本: ${{ steps.version.outputs.version }}
-            - Commit: ${{ steps.msi.outputs.sha }}
-            - 完整 SHA: ${{ github.sha }}
+            - 完整 Commit SHA: ${{ steps.msi.outputs.full_sha }}
             - 构建时间: ${{ github.event.repository.updated_at }}
-            - 安装包: `rynthvx-${{ steps.version.outputs.version }}-${{ steps.msi.outputs.sha }}-x86_64.msi`
+            - 安装包: `rynthvx-${{ steps.version.outputs.version }}-${{ github.sha }}-x86_64.msi`
           files: ${{ steps.msi.outputs.msi_path }}
           draft: false
           prerelease: false
