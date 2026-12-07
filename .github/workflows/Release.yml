@@ -55,12 +55,21 @@ jobs:
           Write-Host "Renamed to: $newName"
 
           "msi_path=target/wix/$newName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Upload MSI to Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.version.outputs.version) }}
-          name: RynthVX ${{ steps.version.outputs.version }}
+          name: RynthVX ${{ steps.version.outputs.version }} (${{ steps.msi.outputs.sha }})
+          body: |
+            RynthVX ${{ steps.version.outputs.version }} 构建产物。
+
+            - 版本: ${{ steps.version.outputs.version }}
+            - Commit: ${{ steps.msi.outputs.sha }}
+            - 完整 SHA: ${{ github.sha }}
+            - 构建时间: ${{ github.event.repository.updated_at }}
+            - 安装包: `rynthvx-${{ steps.version.outputs.version }}-${{ steps.msi.outputs.sha }}-x86_64.msi`
           files: ${{ steps.msi.outputs.msi_path }}
           draft: false
           prerelease: false
