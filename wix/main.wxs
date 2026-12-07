@@ -86,8 +86,37 @@
         <Property Id='DiskPrompt' Value='rynthvx Installation'/>
 
         <Directory Id='TARGETDIR' Name='SourceDir'>
-            <!-- 桌面目录 -->
-            <Directory Id='DesktopFolder' />
+            <!--
+              桌面目录：Shortcuts 组件放在这里，使快捷方式组件与桌面目录绑定，
+              确保 [#exe0] 文件引用能被正确解析并创建快捷方式。
+            -->
+            <Directory Id='DesktopFolder'>
+                <Component Id='Shortcuts' Guid='*'>
+                    <RegistryValue Root='HKCU'
+                                   Key='Software\ItsPoofy\RynthVX'
+                                   Name='ShortcutsInstalled'
+                                   Type='integer'
+                                   Value='1'
+                                   KeyPath='yes'/>
+
+                    <Shortcut Id='DesktopShortcut'
+                              Directory='DesktopFolder'
+                              Name='RynthVX'
+                              Target='[#exe0]'
+                              WorkingDirectory='Bin'
+                              Icon='ShortcutICO'
+                              IconIndex='0'/>
+
+                    <Shortcut Id='StartMenuShortcut'
+                              Directory='ProgramMenuFolder'
+                              Name='RynthVX'
+                              Target='[#exe0]'
+                              WorkingDirectory='Bin'
+                              Icon='ShortcutICO'
+                              IconIndex='0'/>
+                </Component>
+            </Directory>
+
             <!-- 开始菜单目录 -->
             <Directory Id='ProgramMenuFolder' />
 
@@ -199,38 +228,6 @@
                                 Source='$(var.CargoTargetBinDir)\rynthvx-synth.exe'
                                 KeyPath='yes'/>
                         </Component>
-
-                        <!--
-                          快捷方式独立组件：使用 HKCU 注册表项作为 KeyPath，
-                          避免 ICE43（非广告快捷方式需要注册表 KeyPath）
-                          和 ICE57（组件混用每用户与每机器数据）错误。
-                          快捷方式的 Target 使用 [#exe0] 引用已安装文件，
-                          确保安装时能正确解析目标路径。
-                        -->
-                        <Component Id='Shortcuts' Guid='*'>
-                            <RegistryValue Root='HKCU'
-                                           Key='Software\ItsPoofy\RynthVX'
-                                           Name='ShortcutsInstalled'
-                                           Type='integer'
-                                           Value='1'
-                                           KeyPath='yes'/>
-
-                            <Shortcut Id='DesktopShortcut'
-                                      Directory='DesktopFolder'
-                                      Name='RynthVX'
-                                      Target='[#exe0]'
-                                      WorkingDirectory='Bin'
-                                      Icon='ProductICO'
-                                      IconIndex='0'/>
-
-                            <Shortcut Id='StartMenuShortcut'
-                                      Directory='ProgramMenuFolder'
-                                      Name='RynthVX'
-                                      Target='[#exe0]'
-                                      WorkingDirectory='Bin'
-                                      Icon='ProductICO'
-                                      IconIndex='0'/>
-                        </Component>
                     </Directory>
                 </Directory>
             </Directory>
@@ -283,6 +280,9 @@
         -->
         <Icon Id='ProductICO' SourceFile='assets\branding\app-icon.ico'/>
         <Property Id='ARPPRODUCTICON' Value='ProductICO' />
+
+        <!-- 快捷方式专用图标，与控制面板图标分开定义，避免复用冲突 -->
+        <Icon Id='ShortcutICO' SourceFile='assets\branding\app-icon.ico'/>
 
         <Property Id='ARPHELPLINK' Value='https://github.com/ItsPoofy/rynthvx'/>
 
