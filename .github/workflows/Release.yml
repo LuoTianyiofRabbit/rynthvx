@@ -3,23 +3,41 @@ name: Build and Release MSI
 on:
   push:
     branches:
-      - master          
+      - master
     tags:
       - 'v*'
+  pull_request:
+    types: [closed]
+    branches:
+      - master
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: '创建 GitHub Release（否则仅上传 artifact）'
+        type: boolean
+        default: false
+      tag_suffix:
+        description: 'Release tag 后缀（可选，如 rc1）'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   build-msi:
     name: Build Windows MSI
     runs-on: windows-latest
+    # 合并上游 PR 才构建；普通 PR 关闭（未合并）跳过
+    if: |
+      github.event_name != 'pull_request' || github.event.pull_request.merged == true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # 需要完整历史才能算 SHA（其实 HEAD 即可，但保险）
+          fetch-depth: 0
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -45,11 +63,9 @@ jobs:
         id: msi
         shell: pwsh
         run: |
-          # 获取主包名，用于 cargo wix 的 -p 参数
           $pkgName = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].name
           Write-Host "Package name: $pkgName"
 
-          # 显式指定包名，解决 Workspace detected 错误
           cargo wix --no-build --nocapture -p $pkgName
 
           $fullSha = (git rev-parse HEAD).Trim()
@@ -66,24 +82,53 @@ jobs:
           Rename-Item $msi.FullName $newName
           Write-Host "Renamed to: $newName"
 
+          $buildTime = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+
           "msi_path=target/wix/$newName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "msi_name=$newName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "full_sha=$fullSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "short_sha=$shortSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "build_time=$buildTime" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      # ---------- 场景 1：tag / 手动 → 创建 Release ----------
+      # ---------- 决定是否发布 Release ----------
+      # tag push：总是发布
+      # workflow_dispatch：仅当 inputs.create_release == true
+      # PR merged / master push：不发布，仅 artifact
+      - name: Determine release mode
+        id: mode
+        shell: pwsh
+        run: |
+          $isTag = "${{ github.ref }}".StartsWith("refs/tags/")
+          $manualRelease = "${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.create_release }}" -eq "true"
+          $doRelease = $isTag -or $manualRelease
+          "do_release=$($doRelease.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "do_release=$doRelease"
+
+      - name: Compose release tag
+        id: tag
+        if: steps.mode.outputs.do_release == 'true'
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $sha = "${{ steps.msi.outputs.short_sha }}"
+          $suffix = "${{ inputs.tag_suffix }}"
+          if ($suffix) { $tag = "v$version-$sha-$suffix" } else { $tag = "v$version-$sha" }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Release tag: $tag"
+
       - name: Upload MSI to Release
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        if: steps.mode.outputs.do_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}-${{ steps.msi.outputs.short_sha }}
+          tag_name: ${{ steps.tag.outputs.tag }}
           name: RynthVX ${{ steps.version.outputs.version }} (${{ steps.msi.outputs.short_sha }})
           body: |
             RynthVX ${{ steps.version.outputs.version }} 独立构建产物。
 
             - 版本: ${{ steps.version.outputs.version }}
             - 完整 Commit SHA: ${{ steps.msi.outputs.full_sha }}
-            - 构建时间: ${{ github.event.repository.updated_at }}
+            - 构建时间: ${{ steps.msi.outputs.build_time }}
+            - 触发方式: ${{ github.event_name }}
             - 安装包: `${{ steps.msi.outputs.msi_name }}`
           files: ${{ steps.msi.outputs.msi_path }}
           draft: false
@@ -91,9 +136,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # ---------- 场景 2：普通分支 push → 只上传 artifact（不建 tag/Release） ----------
+      # ---------- 非 Release 场景：上传 artifact ----------
       - name: Upload MSI as artifact
-        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+        if: steps.mode.outputs.do_release != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: rynthvx-msi-${{ steps.msi.outputs.short_sha }}
