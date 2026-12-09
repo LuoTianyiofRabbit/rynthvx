@@ -134,8 +134,12 @@ jobs:
 
           # cargo wix 会自动编译 wix\ 目录下所有 .wxs（含 Heat 生成的 VST3Components.wxs）。
           # 不要再用 --include 指定同一文件，否则 candle 会因同一源文件产生相同 .wixobj 而报 CNDL0351。
-          # -C 把 -dVST3Source=... 透传给 candle.exe，供 $(var.VST3Source) 展开。
+          # -C 把参数透传给 candle.exe：
+          #   -arch x64 强制 64 位编译，解决 ICE80（64BitComponent 不能使用 32BitDirectory）
+          #   -dVST3Source=... 供 $(var.VST3Source) 展开。
+          # 注意：-C 每次只接收一个值，所以 "-arch" 和 "x64" 要分成两个 -C。
           cargo wix --no-build --nocapture -p $pkgName `
+            -C "-arch" -C "x64" `
             -C "-dVST3Source=target/vst3"
 
           $fullSha = (git rev-parse HEAD).Trim()
