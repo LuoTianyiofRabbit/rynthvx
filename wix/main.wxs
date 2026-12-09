@@ -87,8 +87,8 @@
 
         <Directory Id='TARGETDIR' Name='SourceDir'>
             <!--
-              桌面目录：Shortcuts 组件放在这里，使快捷方式组件与桌面目录绑定，
-              确保 [#exe0] 文件引用能被正确解析并创建快捷方式。
+              桌面目录：Shortcuts 组件放在这里，并且把 exe0 一并放入该组件，
+              这样快捷方式的目标文件与快捷方式本身同属一个组件，ICE69 消失。
             -->
             <Directory Id='DesktopFolder'>
                 <Component Id='Shortcuts' Guid='*'>
@@ -98,6 +98,16 @@
                                    Type='integer'
                                    Value='1'
                                    KeyPath='yes'/>
+
+                    <!--
+                      把 exe0 从 binary0 移入本组件，消除跨组件引用。
+                      组件已有 RegistryValue 作为 KeyPath，故 File 的 KeyPath='no'。
+                    -->
+                    <File Id='exe0'
+                          Name='rynthvx.exe'
+                          DiskId='1'
+                          Source='$(var.CargoTargetBinDir)\rynthvx.exe'
+                          KeyPath='no'/>
 
                     <Shortcut Id='DesktopShortcut'
                               Directory='DesktopFolder'
@@ -158,14 +168,10 @@
                                 Action='set'
                                 System='yes'/>
                         </Component>
-                        <Component Id='binary0' Guid='*'>
-                            <File
-                                Id='exe0'
-                                Name='rynthvx.exe'
-                                DiskId='1'
-                                Source='$(var.CargoTargetBinDir)\rynthvx.exe'
-                                KeyPath='yes'/>
-                        </Component>
+                        <!--
+                          binary0（原 rynthvx.exe）已合并进 Shortcuts 组件，
+                          此处不再定义 binary0，Feature 中也同步移除其 ComponentRef。
+                        -->
                         <Component Id='binary1' Guid='*'>
                             <File
                                 Id='exe1'
@@ -258,7 +264,7 @@
             -->
             <ComponentRef Id='License'/>
 
-            <ComponentRef Id='binary0'/>
+            <!-- binary0 已合并进 Shortcuts，故移除 binary0 引用 -->
             <ComponentRef Id='binary1'/>
             <ComponentRef Id='binary2'/>
             <ComponentRef Id='binary3'/>
