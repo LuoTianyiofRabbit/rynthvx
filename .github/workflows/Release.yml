@@ -1,4 +1,4 @@
-name: Build and Release MSI
+name: Build and Release (MSI + VST3/ARA2)
 
 on:
   push:
@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   build-msi:
-    name: Build Windows MSI
+    name: Build Windows MSI (with VST3/ARA2)
     runs-on: windows-latest
     # 合并上游 PR 才构建；普通 PR 关闭（未合并）跳过
     if: |
@@ -53,9 +53,76 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "Version: $version"
 
+      # ---------- 主程序二进制 ----------
       - name: Build release binary
         run: cargo build --release --locked
 
+      # ---------- VST3 / ARA2 插件：先构建、先打包 ----------
+      - name: Build VST3 and ARA2 plugins
+        run: cargo build --release --locked -p rynthv_plugin_vst3 -p rynthv_ara_vst3
+
+      - name: Package VST3 bundles
+        id: vst3
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile release
+
+          if (-not (Test-Path "target/vst3")) {
+            Write-Error "target/vst3 not found. package_vst3.ps1 may have failed."
+            exit 1
+          }
+          $bundles = Get-ChildItem "target/vst3" -Filter "*.vst3" -Directory
+          if (-not $bundles -or $bundles.Count -eq 0) {
+            Write-Error "No .vst3 bundles found in target/vst3"
+            exit 1
+          }
+          Write-Host "Found VST3 bundles:"
+          $bundles | ForEach-Object { Write-Host " - $($_.Name)" }
+
+          # 便于后续步骤和用户便携使用：额外打一个 zip
+          $version   = "${{ steps.version.outputs.version }}"
+          $shortSha  = (git rev-parse HEAD).Trim().Substring(0, 7)
+          $zipName   = "rynthvx-$version-$shortSha-vst3-x86_64.zip"
+          Compress-Archive -Path $bundles.FullName -DestinationPath "target/$zipName" -Force
+          Write-Host "Created zip: target/$zipName"
+
+          "vst3_zip_path=target/$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "vst3_zip_name=$zipName"       | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      # ---------- Heat 采集 VST3 文件，生成 WiX 片段 ----------
+      - name: Harvest VST3 files into WiX fragment
+        shell: pwsh
+        run: |
+          # 确保 wix 目录存在
+          New-Item -ItemType Directory -Force -Path "wix" | Out-Null
+
+          # Heat 是 WiX Toolset 自带工具，cargo-wix 环境通常会一并安装。
+          # 若 runner 上找不到 heat.exe，可先 `cargo install cargo-wix` 或
+          # `choco install wixtoolset` 后再跑本步骤。
+          $heat = Get-Command heat.exe -ErrorAction SilentlyContinue
+          if (-not $heat) {
+            Write-Host "heat.exe not found, installing WiX Toolset via choco..."
+            choco install wixtoolset --no-progress -y
+            refreshenv
+          }
+
+          heat dir "target/vst3" `
+            -dr VST3Dir `
+            -cg VST3Components `
+            -gg `
+            -sfrag `
+            -srd `
+            -var var.VST3Source `
+            -out "wix/VST3Components.wxs"
+
+          if (-not (Test-Path "wix/VST3Components.wxs")) {
+            Write-Error "Heat failed to generate wix/VST3Components.wxs"
+            exit 1
+          }
+          Write-Host "Generated wix/VST3Components.wxs"
+          Get-Content "wix/VST3Components.wxs" -Head 30
+
+      # ---------- MSI 构建（包含主程序 + VST3） ----------
       - name: Install cargo-wix
         run: cargo install cargo-wix --version "^0.3" --locked
 
@@ -66,7 +133,10 @@ jobs:
           $pkgName = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].name
           Write-Host "Package name: $pkgName"
 
-          cargo wix --no-build --nocapture -p $pkgName
+          # --include 合并 Heat 片段；--var 提供 VST3Source 变量
+          cargo wix --no-build --nocapture -p $pkgName `
+            --include "wix/VST3Components.wxs" `
+            --var VST3Source="target/vst3"
 
           $fullSha = (git rev-parse HEAD).Trim()
           $shortSha = $fullSha.Substring(0, 7)
@@ -91,9 +161,6 @@ jobs:
           "build_time=$buildTime" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       # ---------- 决定是否发布 Release ----------
-      # tag push：总是发布
-      # workflow_dispatch：仅当 inputs.create_release == true
-      # PR merged / master push：不发布，仅 artifact
       - name: Determine release mode
         id: mode
         shell: pwsh
@@ -116,7 +183,8 @@ jobs:
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "Release tag: $tag"
 
-      - name: Upload MSI to Release
+      # ---------- 上传 MSI（含 VST3）+ 可选 VST3 zip 到 Release ----------
+      - name: Upload MSI + VST3 zip to Release
         if: steps.mode.outputs.do_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
@@ -129,8 +197,20 @@ jobs:
             - 完整 Commit SHA: ${{ steps.msi.outputs.full_sha }}
             - 构建时间: ${{ steps.msi.outputs.build_time }}
             - 触发方式: ${{ github.event_name }}
-            - 安装包: `${{ steps.msi.outputs.msi_name }}`
-          files: ${{ steps.msi.outputs.msi_path }}
+            - MSI 安装包（**已包含 VST3 / ARA2 插件**）: `${{ steps.msi.outputs.msi_name }}`
+            - VST3/ARA2 插件便携包: `${{ steps.vst3.outputs.vst3_zip_name }}`
+
+            ### 安装方式
+            - **推荐**：直接运行 `${{ steps.msi.outputs.msi_name }}`。MSI 会安装：
+              - 主程序与工具链到自定义目录
+              - 桌面 / 开始菜单快捷方式
+              - `RynthVX Plugin.vst3` 与 `RynthVX ARA.vst3` 到
+                `C:\Program Files\Common Files\VST3`
+            - **便携/手动**：解压 `${{ steps.vst3.outputs.vst3_zip_name }}`，把两个 `.vst3` 复制到
+              `C:\Program Files\Common Files\VST3`，或运行 `scripts\install_vst3.ps1`。
+          files: |
+            ${{ steps.msi.outputs.msi_path }}
+            ${{ steps.vst3.outputs.vst3_zip_path }}
           draft: false
           prerelease: false
         env:
@@ -143,4 +223,12 @@ jobs:
         with:
           name: rynthvx-msi-${{ steps.msi.outputs.short_sha }}
           path: ${{ steps.msi.outputs.msi_path }}
+          retention-days: 30
+
+      - name: Upload VST3 bundle zip as artifact
+        if: steps.mode.outputs.do_release != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rynthvx-vst3-${{ steps.msi.outputs.short_sha }}
+          path: ${{ steps.vst3.outputs.vst3_zip_path }}
           retention-days: 30
