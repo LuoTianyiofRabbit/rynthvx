@@ -165,14 +165,25 @@ jobs:
           "build_time=$buildTime" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       # ---------- 决定是否发布 Release ----------
+      # 规则：
+      #   - push tag v*                -> Release
+      #   - pull_request merged == true -> Release（合并上游 PR 时自动发布）
+      #   - workflow_dispatch 且 create_release=true -> Release
+      #   - 其他（如 push master 本地提交）-> 仅上传 artifact
       - name: Determine release mode
         id: mode
         shell: pwsh
         run: |
+          $eventName = "${{ github.event_name }}"
           $isTag = "${{ github.ref }}".StartsWith("refs/tags/")
-          $manualRelease = "${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.create_release }}" -eq "true"
-          $doRelease = $isTag -or $manualRelease
+          $isMergedPR = ($eventName -eq "pull_request") -and ("${{ github.event.pull_request.merged }}" -eq "true")
+          $manualRelease = ($eventName -eq "workflow_dispatch") -and ("${{ inputs.create_release }}" -eq "true")
+          $doRelease = $isTag -or $isMergedPR -or $manualRelease
           "do_release=$($doRelease.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "event_name=$eventName"
+          Write-Host "is_tag=$isTag"
+          Write-Host "is_merged_pr=$isMergedPR"
+          Write-Host "manual_release=$manualRelease"
           Write-Host "do_release=$doRelease"
 
       - name: Compose release tag
