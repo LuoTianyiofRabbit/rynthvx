@@ -132,10 +132,10 @@ jobs:
           $pkgName = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].name
           Write-Host "Package name: $pkgName"
 
-          # --include 合并 Heat 片段
-          # -C 把 -dVST3Source=... 透传给 candle.exe（cargo wix 没有 --var）
+          # cargo wix 会自动编译 wix\ 目录下所有 .wxs（含 Heat 生成的 VST3Components.wxs）。
+          # 不要再用 --include 指定同一文件，否则 candle 会因同一源文件产生相同 .wixobj 而报 CNDL0351。
+          # -C 把 -dVST3Source=... 透传给 candle.exe，供 $(var.VST3Source) 展开。
           cargo wix --no-build --nocapture -p $pkgName `
-            --include "wix/VST3Components.wxs" `
             -C "-dVST3Source=target/vst3"
 
           $fullSha = (git rev-parse HEAD).Trim()
