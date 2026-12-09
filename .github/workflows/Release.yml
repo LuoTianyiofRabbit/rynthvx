@@ -97,8 +97,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "wix" | Out-Null
 
           # Heat 是 WiX Toolset 自带工具，cargo-wix 环境通常会一并安装。
-          # 若 runner 上找不到 heat.exe，可先 `cargo install cargo-wix` 或
-          # `choco install wixtoolset` 后再跑本步骤。
+          # 若 runner 上找不到 heat.exe，可先安装 WiX Toolset。
           $heat = Get-Command heat.exe -ErrorAction SilentlyContinue
           if (-not $heat) {
             Write-Host "heat.exe not found, installing WiX Toolset via choco..."
@@ -133,10 +132,11 @@ jobs:
           $pkgName = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].name
           Write-Host "Package name: $pkgName"
 
-          # --include 合并 Heat 片段；--var 提供 VST3Source 变量
+          # --include 合并 Heat 片段
+          # -C 把 -dVST3Source=... 透传给 candle.exe（cargo wix 没有 --var）
           cargo wix --no-build --nocapture -p $pkgName `
             --include "wix/VST3Components.wxs" `
-            --var VST3Source="target/vst3"
+            -C "-dVST3Source=target/vst3"
 
           $fullSha = (git rev-parse HEAD).Trim()
           $shortSha = $fullSha.Substring(0, 7)
