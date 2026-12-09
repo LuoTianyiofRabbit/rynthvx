@@ -120,6 +120,16 @@
             <!-- 开始菜单目录 -->
             <Directory Id='ProgramMenuFolder' />
 
+            <!--
+              VST3 / ARA2 插件安装目录：
+              C:\Program Files\Common Files\VST3
+              Heat 采集生成的 VST3Components.wxs 会把 .vst3 bundle 内容
+              挂到 VST3Dir 下（-dr VST3Dir）。
+            -->
+            <Directory Id='CommonFilesFolder'>
+                <Directory Id='VST3Dir' Name='VST3' />
+            </Directory>
+
             <Directory Id='$(var.PlatformProgramFilesFolder)' Name='PFiles'>
                 <!-- 自定义安装目录：WixUI_InstallDir 会使用 WIXUI_INSTALLDIR 指向的 Id -->
                 <Directory Id='INSTALLDIR' Name='rynthvx'>
@@ -270,6 +280,21 @@
             </Feature>
         </Feature>
 
+        <!--
+          VST3 / ARA2 插件 Feature：
+          ComponentGroupRef 指向 Heat 采集生成的 VST3Components.wxs 中
+          的 VST3Components 组（-cg VST3Components）。
+        -->
+        <Feature
+            Id='VST3Plugins'
+            Title='VST3 / ARA2 Plugins'
+            Description='Installs RynthVX Plugin.vst3 and RynthVX ARA.vst3 to the common VST3 folder.'
+            Level='1'
+            AllowAdvertise='no'
+            Absent='disallow'>
+            <ComponentGroupRef Id='VST3Components'/>
+        </Feature>
+
         <SetProperty Id='ARPINSTALLLOCATION' Value='[INSTALLDIR]' After='CostFinalize'/>
 
         <!--
@@ -293,45 +318,9 @@
             -->
             <UIRef Id='WixUI_InstallDir'/>
             <Property Id='WIXUI_INSTALLDIR' Value='INSTALLDIR'/>
-            <!--
-              Disabling the EULA dialog in the installer is a two step process:
-
-                 1. Uncomment the following two `Publish` tags
-                 2. Comment out or remove the `<WiXVariable Id='WixUILicenseRtf'...` tag further down
-
-            -->
-            <!--<Publish Dialog='WelcomeDlg' Control='Next' Event='NewDialog' Value='CustomizeDlg' Order='99'>1</Publish>-->
-            <!--<Publish Dialog='CustomizeDlg' Control='Back' Event='NewDialog' Value='WelcomeDlg' Order='99'>1</Publish>-->
-
         </UI>
 
-        <!--
-          Disabling the EULA dialog in the installer requires commenting out
-          or removing the following `WixVariable` tag
-        -->
         <WixVariable Id='WixUILicenseRtf' Value='wix\License.rtf'/>
-
-
-        <!--
-          Uncomment the next `WixVariable` tag to customize the installer's
-          Graphical User Interface (GUI) and add a custom banner image across
-          the top of each screen. See the WiX Toolset documentation for details
-          about customization.
-
-          The banner BMP dimensions are 493 x 58 pixels.
-        -->
-        <!--<WixVariable Id='WixUIBannerBmp' Value='wix\Banner.bmp'/>-->
-
-
-        <!--
-          Uncomment the next `WixVariable` tag to customize the installer's
-          Graphical User Interface (GUI) and add a custom image to the first
-          dialog, or screen. See the WiX Toolset documentation for details about
-          customization.
-
-          The dialog BMP dimensions are 493 x 312 pixels.
-        -->
-        <!--<WixVariable Id='WixUIDialogBmp' Value='wix\Dialog.bmp'/>-->
 
     </Product>
 
