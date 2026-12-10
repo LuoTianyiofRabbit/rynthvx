@@ -131,7 +131,7 @@
             </Directory>
 
             <Directory Id='$(var.PlatformProgramFilesFolder)' Name='PFiles'>
-                <!-- 自定义安装目录：WixUI_InstallDir 会使用 WIXUI_INSTALLDIR 指向的 Id -->
+                <!-- 自定义安装目录：WixUI_Mondo 会使用 WIXUI_INSTALLDIR 指向的 Id -->
                 <Directory Id='INSTALLDIR' Name='rynthvx'>
                     <!--
                       Disabling the license sidecar file in the installer is a two step process:
@@ -286,6 +286,8 @@
 
         <!--
           VST3 / ARA2 插件 Feature：
+          改为可选安装（Absent='allow'），默认勾选（Level='1'）。
+          Display='expand' 让用户在功能树中看到该节点并可取消勾选。
           ComponentGroupRef 指向 Heat 采集生成的 VST3Components.wxs 中
           的 VST3Components 组（-cg VST3Components）。
         -->
@@ -295,7 +297,8 @@
             Description='Installs RynthVX Plugin.vst3 and RynthVX ARA.vst3 to the common VST3 folder.'
             Level='1'
             AllowAdvertise='no'
-            Absent='disallow'>
+            Display='expand'
+            Absent='allow'>
             <ComponentGroupRef Id='VST3Components'/>
         </Feature>
 
@@ -317,10 +320,13 @@
 
         <UI>
             <!--
-              使用 WixUI_InstallDir 对话框集，允许用户在安装时自定义安装路径。
+              使用 WixUI_Mondo：包含欢迎页、许可协议、安装路径选择页（可自定义目录），
+              以及功能选择树（Feature Tree）。用户可在功能树中取消勾选
+              "VST3 / ARA2 Plugins"，实现插件可选安装。
+              默认 Level='1' 的 Feature 全部勾选 → 默认全部安装。
               WIXUI_INSTALLDIR 的值必须与上面 Directory 的 Id（INSTALLDIR）一致。
             -->
-            <UIRef Id='WixUI_InstallDir'/>
+            <UIRef Id='WixUI_Mondo'/>
             <Property Id='WIXUI_INSTALLDIR' Value='INSTALLDIR'/>
         </UI>
 
