@@ -21,10 +21,14 @@ struct Cell {
     input: Arc<OwnerInput>,
     rect: Rect,
     editable: bool,
+    strength_editable: bool,
 }
 pub fn show(app: &mut App, ui: &mut Ui) {
     let rect = ui.max_rect();
     let(canvas,response)=crate::ui::graph_surface::canvas(ui,rect,Some(Icon::Phonemes),"phoneme-canvas");
+    if app.preferences.show_status_bar && response.contains_pointer() {
+        super::status_bar::target(ui, super::status_bar::Target::Phonemes);
+    }
     if response.clicked() || response.drag_started() {
         app.editor.track_focus=false;
         crate::ui::lanes::parameter_deactivate(app);
@@ -58,7 +62,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             let Some(group)=app.editor.project.group(&reference.group_id) else {continue;};
             let notes: HashMap<_, _> = group.notes.iter().map(|note| (note.id, note)).collect();
             let originals: HashMap<_, _> = input.notes.iter().map(|note| (note.id, note)).collect();
-            let phones = preview::phones(&notes, &originals, input, &snapshot.phones);
+            let phones = preview::phones(&notes, &originals, input, &snapshot.phones, standard);
             for phone in phones.iter() {
                 let Some(source) = phone.source else { continue; };
                 let Some(note) = notes.get(&source.note_id) else { continue; };
@@ -87,7 +91,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     Ok(value) => phone.token = value,
                     Err(error) => phone.error = Some(Arc::from(error)),
                 }
-                let editable = active && !standard && phone.error.is_none();
+                let editable = active && phone.error.is_none();
                 let painter = ui
                     .painter()
                     .with_clip_rect(canvas.intersect(ui.clip_rect()));
@@ -104,7 +108,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 label::paint(
                     &painter.with_clip_rect(labels.intersect(ui.clip_rect())),
                     label_rect,
-                    &phone.token,
+                    crate::ui::phoneme_text::label(&phone.token),
                     if note.phoneme_edited(source.phone_index) { GREEN }
                         else if active { TEXT() } else { MUTED() },
                 );
@@ -113,6 +117,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     input: input.clone(),
                     rect: r,
                     editable,
+                    strength_editable: editable && !standard,
                 };
                 draw::body(
                     &painter,

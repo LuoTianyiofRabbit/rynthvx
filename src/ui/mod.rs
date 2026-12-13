@@ -1,5 +1,6 @@
 pub mod about;
 pub mod arrangement;
+pub(crate) mod status_bar;
 pub mod arrangement_tracks;
 pub mod chrome;
 mod card;
@@ -31,6 +32,7 @@ mod render_progress;
 pub mod phonemes;
 mod phoneme_candidates;
 mod phoneme_alphabet;
+mod phoneme_text;
 pub mod prompt;
 pub(crate) mod pipeline_diagnostics;
 pub(crate) mod popup;

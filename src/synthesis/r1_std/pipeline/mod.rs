@@ -36,6 +36,7 @@ pub(super) fn cancel(flag:&AtomicBool)->Result<()> {if flag.load(Ordering::Relax
 pub(crate) struct StdBankPaths {pub metadata:PathBuf,pub data:PathBuf,pub language_dir:PathBuf,pub renderer_library:PathBuf}
 #[derive(Clone,Debug,Default)]
 pub(crate) struct StdNote {
+ pub consonants: crate::synthesis::std_phonemes::Consonants,
  pub start_seconds:f64,
  pub end_seconds:f64,
  pub midi:u8,
@@ -94,6 +95,7 @@ pub(crate) struct StdAudio {pub sample_rate:u32,pub start_seconds:f64,pub mono:V
 
 pub(crate) enum RenderProgress<'a> {
  Stage(u8),
- Prepared {origin:f64,hop:f64,rate:u32,phones:&'a [StdPhoneme],failures:&'a [StdNoteFailure],pitch:&'a [(f64,f64)]},
+ Prepared {origin:f64,hop:f64,rate:u32,phones:&'a [StdPhoneme],failures:&'a [StdNoteFailure]},
+ Pitch(&'a [(f64,f64)]),
  Pcm {origin:f64,samples:&'a [f32]},
 }

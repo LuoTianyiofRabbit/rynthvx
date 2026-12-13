@@ -153,6 +153,7 @@ pub(crate) fn standard(voice: &StdVoice) -> Result<String> {
             language_directory,
             renderer_library,
         } => {
+            hash.update(b"r1-std-consonants-v1");
             for path in [metadata, data, language_directory, renderer_library] {
                 resource(&mut hash, path)?;
             }
@@ -162,7 +163,8 @@ pub(crate) fn standard(voice: &StdVoice) -> Result<String> {
             classifier_directory,
             f0_model,
         } => {
-            for path in [bank, classifier_directory, f0_model] {
+            hash.update(b"r2-std-embedded-pitch-v4");
+            for path in [bank, classifier_directory].into_iter().chain(f0_model.iter()) {
                 resource(&mut hash, path)?;
             }
         }

@@ -14,7 +14,7 @@ pub mod sv1;
 pub(in crate::synthesis) mod pronunciation;
 mod records;
 pub mod phonemes;
-mod retakes;
+pub(in crate::synthesis) mod retakes;
 pub(crate) mod vietnamese;
 mod types;
 mod voice_binding;
@@ -23,6 +23,7 @@ mod render_input;
 
 pub use lyrics::LyricFrontend;
 pub use pronunciation::special::spelling as dictionary_spelling;
+pub(crate) use lyrics::StandardLexicon;
 pub use owner::{prepare_owner, prepare_owner_for_voice};
 pub use performance::PreparedPerformanceControls;
 pub use pitch::PreparedPitchControls;

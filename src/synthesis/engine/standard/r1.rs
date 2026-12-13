@@ -9,12 +9,13 @@ pub(super) fn open(metadata:std::path::PathBuf,data:std::path::PathBuf,language_
 }
 pub(super) fn render(bank:&StdBank,input:&OwnerInput,cancel:&AtomicBool,emit:&mut super::stream::NativeObserver<'_>)->Result<NativeAudio> {
     let controls=Controls::new(input, false)?;
-    if controls.parameters.consonant_strength!=0.0 || controls.parameters.consonant_duration!=0.0 {
-        return Err(VoiceError::new("R1 STD consonant parameters are not supported"));
-    }
-    if controls.parameters.tone_shift!=0.0 || controls.automation.as_ref().is_some_and(|c|c.has("toneShift")) {
+    if controls.parameters.tone_shift != 0.0 || controls.automation.as_ref().is_some_and(|curve| curve.has("toneShift")) {
         return Err(VoiceError::new("R1 STD supports loudness, tension, breathiness, gender and voicing; tone shift is unavailable"));
     }
+    let consonants = crate::synthesis::std_phonemes::Consonants {
+        strength: controls.parameters.consonant_strength,
+        duration: controls.parameters.consonant_duration,
+    };
     let mut notes=Vec::new();let mut sources=Vec::new();let mut ui_strengths=Vec::new();
     for note in &input.notes {
         if note.attributes.get("muted").and_then(serde_json::Value::as_bool)==Some(true){continue;}
@@ -24,6 +25,7 @@ pub(super) fn render(bank:&StdBank,input:&OwnerInput,cancel:&AtomicBool,emit:&mu
         let lyric=if !note.phonemes.trim().is_empty(){format!(".{}",note.phonemes.trim())}else if note.lyrics.trim().is_empty(){".a".into()}else{note.lyrics.clone()};
         let (dur_scales,strengths,alts,left_offsets,note_ui_strengths)=parse_note_phonemes(note)?;
         notes.push(StdNote {
+            consonants,
             start_seconds:input.tempo.seconds_at(GlobalBlick(start)),
             end_seconds:input.tempo.seconds_at(GlobalBlick(end)),
             midi,
@@ -90,7 +92,7 @@ pub(super) fn render(bank:&StdBank,input:&OwnerInput,cancel:&AtomicBool,emit:&mu
         let converted=match event {
             P::Stage(stage)=>E::Stage(match stage {0=>crate::synthesis::engine::RenderStage::Duration,
                 1=>crate::synthesis::engine::RenderStage::Pitch,2=>crate::synthesis::engine::RenderStage::Timbre,_=>crate::synthesis::engine::RenderStage::Vocoder}),
-            P::Prepared {origin,hop,rate,phones,failures,pitch}=>{
+            P::Prepared {origin,hop,rate,phones,failures}=>{
                 audio_origin=origin;
                 let mut counters=std::collections::BTreeMap::<usize,usize>::new();
                 let phones=phones.iter().map(|p| {
@@ -99,9 +101,10 @@ pub(super) fn render(bank:&StdBank,input:&OwnerInput,cancel:&AtomicBool,emit:&mu
                     NativePhone {note_id:sources.get(p.note_index).copied(),token_index,symbol:p.symbol.clone(),
                         start:p.start_seconds,end:p.start_seconds+p.duration_seconds,strength}
                 }).collect();
-                E::Prepared {origin,rate,hop,phones,pitch:pitch.to_vec(),errors:failures.iter().filter_map(|e|
+                E::Prepared {origin,rate,hop,phones,errors:failures.iter().filter_map(|e|
                     sources.get(e.note_index).copied().map(|id|(id,e.message.clone()))).collect()}
             },
+            P::Pitch(points)=>E::Pitch(points),
             P::Pcm {origin,samples}=>{
                 if cancel.load(std::sync::atomic::Ordering::Acquire) {return Err(pipeline::StdError::Cancelled);}
                 let first=((origin-audio_origin)*f64::from(bank.output_rate())).round() as usize;

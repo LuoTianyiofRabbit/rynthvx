@@ -80,6 +80,13 @@ fn export_menu(app: &mut App, ui: &mut Ui) {
         if item(ui, crate::i18n::t("Export as Midi..."), "", true) {
             app.export_midi();
         }
+        ui.menu_button(crate::i18n::t("Vocal Project"), |ui| {
+            for &(label, format, extension) in rynthvx::project_import::vocals::FORMATS {
+                if item(ui, label, "", app.can_export_vocals()) {
+                    app.export_vocals(label, format, extension);
+                }
+            }
+        });
         let can_ust = app.can_export_current_group_ust();
         if item(ui, crate::i18n::t("Export current group as UST..."), "", can_ust) {
             app.export_current_group_ust();
