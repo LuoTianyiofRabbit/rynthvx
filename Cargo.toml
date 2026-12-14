@@ -36,7 +36,39 @@ before-packaging-command = "cargo build --release --bins"
 # with `Page custom` inside a template. `preinstall-section` is spliced into
 # the Section area and cannot declare pages, so it is not an option here.
 template = "wix/installer-custom.nsi"
-languages = ["English", "SimpChinese"]
+# Language list, in the order the language selector dialog shows them.
+# English must stay first: MUI uses the first language as the default.
+#
+# Keep this in sync with the `!insertmacro MUI_LANGUAGE` list in
+# wix/installer-custom.nsi. This array is what makes cargo-packager emit the
+# per-language message files and switch the selector on.
+#
+# Bengali and Urdu are intentionally absent: the NSIS 3.09 toolchain that
+# cargo-packager downloads has no Bengali.nlf / Urdu.nlf (nor does upstream
+# NSIS), so MUI_LANGUAGE cannot load them. The template adds them with
+# MUI_LANGUAGEEX from the in-repo packs in wix/lang/ instead.
+languages = [
+    "English",
+    "SimpChinese",
+    "TradChinese",
+    "Spanish",
+    "Hindi",
+    "Arabic",
+    "Portuguese",
+    "PortugueseBR",
+    "Russian",
+    "Japanese",
+    "German",
+    "French",
+    "Indonesian",
+    "Italian",
+    "Korean",
+    "Turkish",
+    "Vietnamese",
+    "Thai",
+    "Polish",
+    "Dutch",
+]
 display-language-selector = true
 # Must be `installer-mode`: the config uses deny_unknown_fields, so the
 # `install-mode` spelling fails to parse instead of silently defaulting.
