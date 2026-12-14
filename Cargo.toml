@@ -10,6 +10,38 @@ description = "RynthVX: a singing voice and instrument synthesis engine built wi
 homepage = "https://github.com/ItsPoofy/rynthvx"
 license = "MIT" 
 
+# ---------------------------------------------------------------------------
+# Windows installer: cargo-packager + custom NSIS template (replaces WiX)
+#
+#   cargo packager --release --formats nsis
+#   -> target/release/rynthvx_<version>_x64-setup.exe
+#
+# Requires the two .vst3 bundles to exist in target/vst3/ first:
+#   cargo build --release -p rynthv_plugin_vst3 -p rynthv_ara_vst3
+#   pwsh scripts/package_vst3.ps1 -Profile release
+# ---------------------------------------------------------------------------
+[package.metadata.packager]
+product-name = "RynthVX"
+identifier = "com.itspoofy.rynthvx"
+publisher = "ItsPoofy"
+copyright = "Copyright (c) 2026 ItsPoofy"
+license-file = "wix/License.rtf"
+formats = ["nsis"]
+# Builds both executables (rynthvx, rynthvx-synth) only; the VST3/ARA2 bundles
+# are produced by scripts/package_vst3.ps1 and embedded by the NSIS template.
+before-packaging-command = "cargo build --release --bins"
+
+[package.metadata.packager.nsis]
+# The VST3/ARA2 picker needs a real nsDialogs page, which can only be declared
+# with `Page custom` inside a template. `preinstall-section` is spliced into
+# the Section area and cannot declare pages, so it is not an option here.
+template = "wix/installer-custom.nsi"
+languages = ["English", "SimpChinese"]
+display-language-selector = true
+# Must be `installer-mode`: the config uses deny_unknown_fields, so the
+# `install-mode` spelling fails to parse instead of silently defaulting.
+installer-mode = "perMachine"
+
 [features]
 # Opt-in CPU timing spans; absent from normal editor builds.
 synth-profile = []
