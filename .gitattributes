@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.ico binary
 *.png binary
+*.iss text eol=crlf
+*.isl text eol=crlf
+*.islu text eol=crlf
