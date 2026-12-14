@@ -7,7 +7,9 @@
 ;   1. an extra "optional components" page that lets the user pick VST3 / ARA2,
 ;   2. two sections that copy the selected .vst3 bundles into
 ;      <Common Files>\VST3 (machine wide),
-;   3. uninstaller cleanup for the bundles installed above.
+;   3. uninstaller cleanup for the bundles installed above,
+;   4. a 22-language setup (English default, plus Bengali/Urdu loaded from the
+;      in-repo packs in wix/lang/ because NSIS 3.09 does not ship them).
 ;
 ; Why a full template instead of `preinstall-section`:
 ; `preinstall-section` is spliced into the script *between* the
@@ -97,6 +99,21 @@ ${StrLoc}
 !endif
 !define VST3BUNDLE "RynthVX Plugin.vst3"
 !define ARABUNDLE "RynthVX ARA.vst3"
+
+; ---------------------------------------------------------------------------
+; In-repo NSIS language packs (Bengali, Urdu)
+;
+; cargo-packager's NSIS 3.09 toolchain has no Bengali.nlf / Urdu.nlf, so those
+; two languages cannot go through MUI_LANGUAGE (which only looks in
+; ${NSISDIR}\Contrib\Language files) and use MUI_LANGUAGEEX with this folder
+; instead. It lives next to wix/installer-custom.nsi, i.e. three levels up
+; from the packaged executable: <repo>\target\<profile>\<binary>.exe.
+;
+; Override with `makensis -DRYNTHVX_LANGPACKDIR=<abs path>` if the layout moves.
+; ---------------------------------------------------------------------------
+!ifndef RYNTHVX_LANGPACKDIR
+  !define RYNTHVX_LANGPACKDIR "${MAINBINARYSRCPATH}\..\..\..\wix\lang"
+!endif
 
 ; Machine-wide VST3 folder, resolved at runtime. NSIS itself is a 32-bit
 ; process, so $COMMONFILES resolves to "Program Files (x86)\Common Files" on
@@ -485,41 +502,185 @@ FunctionEnd
 ; 2. Uninstalling Page
 !insertmacro MUI_UNPAGE_INSTFILES
 
-;Languages
-{{#each languages}}
-!insertmacro MUI_LANGUAGE "{{this}}"
-{{/each}}
+; ---------------------------------------------------------------------------
+; Languages
+;
+; Keep this list in sync with `[package.metadata.packager.nsis].languages` in
+; Cargo.toml. That array decides which per-language message files
+; cargo-packager emits for the `language_files` includes below, and whether the
+; language selector is enabled; *this* list decides the order the selector
+; shows (LangDLL renders in insertion order) and the default language.
+;
+; English must stay first: MUI treats the first language as the default, so it
+; is what anything a later language leaves untranslated falls back to.
+;
+; Bengali and Urdu are the exception: the NSIS 3.09 toolchain cargo-packager
+; ships (and upstream NSIS) has no Bengali.nlf / Urdu.nlf, so MUI_LANGUAGE
+; would fail on them. They are loaded from the in-repo packs in wix/lang/
+; through MUI_LANGUAGEEX. See wix/lang/README.md.
+; ---------------------------------------------------------------------------
+!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "SimpChinese"
+!insertmacro MUI_LANGUAGE "TradChinese"
+!insertmacro MUI_LANGUAGE "Spanish"
+!insertmacro MUI_LANGUAGE "Hindi"
+!insertmacro MUI_LANGUAGE "Arabic"
+!insertmacro MUI_LANGUAGEEX "${RYNTHVX_LANGPACKDIR}" "Bengali"
+!insertmacro MUI_LANGUAGE "Portuguese"
+!insertmacro MUI_LANGUAGE "PortugueseBR"
+!insertmacro MUI_LANGUAGE "Russian"
+!insertmacro MUI_LANGUAGE "Japanese"
+!insertmacro MUI_LANGUAGE "German"
+!insertmacro MUI_LANGUAGE "French"
+!insertmacro MUI_LANGUAGEEX "${RYNTHVX_LANGPACKDIR}" "Urdu"
+!insertmacro MUI_LANGUAGE "Indonesian"
+!insertmacro MUI_LANGUAGE "Italian"
+!insertmacro MUI_LANGUAGE "Korean"
+!insertmacro MUI_LANGUAGE "Turkish"
+!insertmacro MUI_LANGUAGE "Vietnamese"
+!insertmacro MUI_LANGUAGE "Thai"
+!insertmacro MUI_LANGUAGE "Polish"
+!insertmacro MUI_LANGUAGE "Dutch"
 !insertmacro MUI_RESERVEFILE_LANGDLL
 {{#each language_files}}
   !include "{{this}}"
 {{/each}}
 
+; cargo-packager's own messages (upgrade page, "app is running", ...) only exist
+; for a subset of the languages above; this fills the gap with English text so
+; nothing renders blank. Details and how to localise them: the file header.
+!include "${RYNTHVX_LANGPACKDIR}\packager-messages-fallback.nsh"
+
 ; ---------------------------------------------------------------------------
 ; Strings for the optional-components page.
 ;
-; These must stay in sync with `[package.metadata.packager.nsis].languages`:
-; every language listed there needs one LangString per message, otherwise the
-; installer shows the raw message id (or falls back to the previous language).
+; One LangString per message per language in the list above. A language without
+; an entry renders that control blank, so keep the two sets in sync.
 ;
-; Order matters only in that these lines must come *after* the MUI_LANGUAGE
-; insertions above, because ${LANG_*} is only defined once the language is
-; loaded. Page/section code can reference them earlier - NSIS resolves
-; $(...) at the end of the compilation.
+; These lines must come *after* the language insertions above, because
+; ${LANG_*} only exists once the language is loaded. Page/section code can
+; reference them earlier - NSIS resolves $(...) at the end of the compilation.
 ; ---------------------------------------------------------------------------
+
+; pluginsPageTitle - page header line 1
 LangString pluginsPageTitle ${LANG_ENGLISH} "Optional components"
 LangString pluginsPageTitle ${LANG_SIMPCHINESE} "可选组件"
+LangString pluginsPageTitle ${LANG_TRADCHINESE} "可選元件"
+LangString pluginsPageTitle ${LANG_SPANISH} "Componentes opcionales"
+LangString pluginsPageTitle ${LANG_HINDI} "वैकल्पिक घटक"
+LangString pluginsPageTitle ${LANG_ARABIC} "مكوّنات اختيارية"
+LangString pluginsPageTitle ${LANG_BENGALI} "ঐচ্ছিক উপাদান"
+LangString pluginsPageTitle ${LANG_PORTUGUESE} "Componentes opcionais"
+LangString pluginsPageTitle ${LANG_PORTUGUESEBR} "Componentes opcionais"
+LangString pluginsPageTitle ${LANG_RUSSIAN} "Дополнительные компоненты"
+LangString pluginsPageTitle ${LANG_JAPANESE} "オプションコンポーネント"
+LangString pluginsPageTitle ${LANG_GERMAN} "Optionale Komponenten"
+LangString pluginsPageTitle ${LANG_FRENCH} "Composants facultatifs"
+LangString pluginsPageTitle ${LANG_URDU} "اختیاری اجزاء"
+LangString pluginsPageTitle ${LANG_INDONESIAN} "Komponen opsional"
+LangString pluginsPageTitle ${LANG_ITALIAN} "Componenti opzionali"
+LangString pluginsPageTitle ${LANG_KOREAN} "선택적 구성 요소"
+LangString pluginsPageTitle ${LANG_TURKISH} "İsteğe bağlı bileşenler"
+LangString pluginsPageTitle ${LANG_VIETNAMESE} "Thành phần tùy chọn"
+LangString pluginsPageTitle ${LANG_THAI} "องค์ประกอบเสริม"
+LangString pluginsPageTitle ${LANG_POLISH} "Komponenty opcjonalne"
+LangString pluginsPageTitle ${LANG_DUTCH} "Optionele onderdelen"
 
+; pluginsPageSubtitle - page header line 2
 LangString pluginsPageSubtitle ${LANG_ENGLISH} "Choose the plugin formats to install"
 LangString pluginsPageSubtitle ${LANG_SIMPCHINESE} "选择需要安装的插件格式"
+LangString pluginsPageSubtitle ${LANG_TRADCHINESE} "選擇要安裝的外掛格式"
+LangString pluginsPageSubtitle ${LANG_SPANISH} "Elija los formatos de plugin que desea instalar"
+LangString pluginsPageSubtitle ${LANG_HINDI} "स्थापित करने के लिए प्लगइन प्रारूप चुनें"
+LangString pluginsPageSubtitle ${LANG_ARABIC} "اختر صيغ المكوّنات الإضافية المراد تثبيتها"
+LangString pluginsPageSubtitle ${LANG_BENGALI} "ইনস্টল করার জন্য প্লাগইন ফরম্যাট বেছে নিন"
+LangString pluginsPageSubtitle ${LANG_PORTUGUESE} "Escolha os formatos de plugin a instalar"
+LangString pluginsPageSubtitle ${LANG_PORTUGUESEBR} "Escolha os formatos de plugin a instalar"
+LangString pluginsPageSubtitle ${LANG_RUSSIAN} "Выберите форматы плагинов для установки"
+LangString pluginsPageSubtitle ${LANG_JAPANESE} "インストールするプラグインの形式を選択してください"
+LangString pluginsPageSubtitle ${LANG_GERMAN} "Wählen Sie die zu installierenden Plugin-Formate"
+LangString pluginsPageSubtitle ${LANG_FRENCH} "Choisissez les formats de plugin à installer"
+LangString pluginsPageSubtitle ${LANG_URDU} "انسٹال کرنے کے لیے پلگ اِن فارمیٹ منتخب کریں"
+LangString pluginsPageSubtitle ${LANG_INDONESIAN} "Pilih format plugin yang akan dipasang"
+LangString pluginsPageSubtitle ${LANG_ITALIAN} "Scegli i formati di plugin da installare"
+LangString pluginsPageSubtitle ${LANG_KOREAN} "설치할 플러그인 형식을 선택하세요"
+LangString pluginsPageSubtitle ${LANG_TURKISH} "Yüklenecek eklenti biçimlerini seçin"
+LangString pluginsPageSubtitle ${LANG_VIETNAMESE} "Chọn định dạng plugin cần cài đặt"
+LangString pluginsPageSubtitle ${LANG_THAI} "เลือกรูปแบบปลั๊กอินที่ต้องการติดตั้ง"
+LangString pluginsPageSubtitle ${LANG_POLISH} "Wybierz formaty wtyczek do zainstalowania"
+LangString pluginsPageSubtitle ${LANG_DUTCH} "Kies de pluginindelingen die u wilt installeren"
 
+; pluginsPageIntro - explanation above the checkboxes
 LangString pluginsPageIntro ${LANG_ENGLISH} "The plugin bundles are installed for all users into the system VST3 folder. Clear a checkbox to skip that bundle:"
 LangString pluginsPageIntro ${LANG_SIMPCHINESE} "插件将安装到系统 VST3 目录（对所有用户可用）。取消勾选可跳过对应插件："
+LangString pluginsPageIntro ${LANG_TRADCHINESE} "外掛會安裝到系統 VST3 目錄（所有使用者皆可使用）。取消勾選即可略過該外掛："
+LangString pluginsPageIntro ${LANG_SPANISH} "Los complementos se instalan para todos los usuarios en la carpeta VST3 del sistema. Desmarque una casilla para omitir ese complemento:"
+LangString pluginsPageIntro ${LANG_HINDI} "प्लगइन सभी उपयोगकर्ताओं के लिए सिस्टम VST3 फ़ोल्डर में स्थापित किए जाते हैं। किसी प्लगइन को छोड़ने के लिए उसका चेकबॉक्स हटाएँ:"
+LangString pluginsPageIntro ${LANG_ARABIC} "تُثبَّت المكوّنات الإضافية لجميع المستخدمين في مجلد VST3 بالنظام. أزل علامة الاختيار لتخطي هذا المكوّن:"
+LangString pluginsPageIntro ${LANG_BENGALI} "প্লাগইনগুলো সব ব্যবহারকারীর জন্য সিস্টেমের VST3 ফোল্ডারে ইনস্টল হয়। কোনো প্লাগইন বাদ দিতে চাইলে টিকচিহ্ন সরিয়ে দিন:"
+LangString pluginsPageIntro ${LANG_PORTUGUESE} "Os plugins são instalados para todos os utilizadores na pasta VST3 do sistema. Desmarque a caixa para ignorar esse plugin:"
+LangString pluginsPageIntro ${LANG_PORTUGUESEBR} "Os plugins são instalados para todos os usuários na pasta VST3 do sistema. Desmarque a caixa para ignorar esse plugin:"
+LangString pluginsPageIntro ${LANG_RUSSIAN} "Плагины устанавливаются для всех пользователей в системную папку VST3. Снимите флажок, чтобы пропустить соответствующий плагин:"
+LangString pluginsPageIntro ${LANG_JAPANESE} "プラグインはすべてのユーザー向けにシステムの VST3 フォルダーへインストールされます。インストールしないプラグインはチェックを外してください:"
+LangString pluginsPageIntro ${LANG_GERMAN} "Die Plugins werden für alle Benutzer im systemweiten VST3-Ordner installiert. Deaktivieren Sie ein Kontrollkästchen, um das Plugin zu überspringen:"
+LangString pluginsPageIntro ${LANG_FRENCH} "Les plugins sont installés pour tous les utilisateurs dans le dossier VST3 du système. Décochez une case pour ignorer le plugin correspondant :"
+LangString pluginsPageIntro ${LANG_URDU} "پلگ اِن تمام صارفین کے لیے سسٹم کے VST3 فولڈر میں انسٹال کیے جاتے ہیں۔ کسی پلگ اِن کو چھوڑنے کے لیے اس کا چیک باکس ہٹا دیں:"
+LangString pluginsPageIntro ${LANG_INDONESIAN} "Plugin dipasang untuk semua pengguna ke folder VST3 sistem. Hapus centang untuk melewati plugin tersebut:"
+LangString pluginsPageIntro ${LANG_ITALIAN} "I plugin vengono installati per tutti gli utenti nella cartella VST3 di sistema. Deseleziona una casella per saltare quel plugin:"
+LangString pluginsPageIntro ${LANG_KOREAN} "플러그인은 모든 사용자를 위해 시스템 VST3 폴더에 설치됩니다. 설치하지 않을 플러그인은 선택을 해제하세요:"
+LangString pluginsPageIntro ${LANG_TURKISH} "Eklentiler tüm kullanıcılar için sistem VST3 klasörüne kurulur. Kurmak istemediğiniz eklentinin işaretini kaldırın:"
+LangString pluginsPageIntro ${LANG_VIETNAMESE} "Plugin được cài đặt cho tất cả người dùng vào thư mục VST3 của hệ thống. Bỏ chọn để bỏ qua plugin tương ứng:"
+LangString pluginsPageIntro ${LANG_THAI} "ปลั๊กอินจะถูกติดตั้งสำหรับผู้ใช้ทุกคนในโฟลเดอร์ VST3 ของระบบ ยกเลิกการเลือกเพื่อข้ามปลั๊กอินนั้น:"
+LangString pluginsPageIntro ${LANG_POLISH} "Wtyczki są instalowane dla wszystkich użytkowników w systemowym folderze VST3. Odznacz pole, aby pominąć daną wtyczkę:"
+LangString pluginsPageIntro ${LANG_DUTCH} "De plugins worden voor alle gebruikers in de systeemmap VST3 geïnstalleerd. Schakel een selectievakje uit om die plugin over te slaan:"
 
+; pluginsVst3 - first checkbox
 LangString pluginsVst3 ${LANG_ENGLISH} "VST3 instrument (RynthVX Plugin.vst3)"
 LangString pluginsVst3 ${LANG_SIMPCHINESE} "VST3 乐器插件（RynthVX Plugin.vst3）"
+LangString pluginsVst3 ${LANG_TRADCHINESE} "VST3 樂器外掛（RynthVX Plugin.vst3）"
+LangString pluginsVst3 ${LANG_SPANISH} "Instrumento VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_HINDI} "VST3 वाद्य (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_ARABIC} "آلة VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_BENGALI} "VST3 যন্ত্র (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_PORTUGUESE} "Instrumento VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_PORTUGUESEBR} "Instrumento VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_RUSSIAN} "Инструмент VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_JAPANESE} "VST3 インストゥルメント (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_GERMAN} "VST3-Instrument (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_FRENCH} "Instrument VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_URDU} "VST3 ساز (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_INDONESIAN} "Instrumen VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_ITALIAN} "Strumento VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_KOREAN} "VST3 악기 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_TURKISH} "VST3 enstrümanı (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_VIETNAMESE} "Nhạc cụ VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_THAI} "เครื่องดนตรี VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_POLISH} "Instrument VST3 (RynthVX Plugin.vst3)"
+LangString pluginsVst3 ${LANG_DUTCH} "VST3-instrument (RynthVX Plugin.vst3)"
 
+; pluginsAra2 - second checkbox
 LangString pluginsAra2 ${LANG_ENGLISH} "ARA2 audio plugin (RynthVX ARA.vst3)"
 LangString pluginsAra2 ${LANG_SIMPCHINESE} "ARA2 音频插件（RynthVX ARA.vst3）"
+LangString pluginsAra2 ${LANG_TRADCHINESE} "ARA2 音訊外掛（RynthVX ARA.vst3）"
+LangString pluginsAra2 ${LANG_SPANISH} "Plugin de audio ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_HINDI} "ARA2 ऑडियो प्लगइन (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_ARABIC} "مكوّن صوتي ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_BENGALI} "ARA2 অডিও প্লাগইন (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_PORTUGUESE} "Plugin de áudio ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_PORTUGUESEBR} "Plugin de áudio ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_RUSSIAN} "Аудиоплагин ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_JAPANESE} "ARA2 オーディオプラグイン (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_GERMAN} "ARA2-Audio-Plugin (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_FRENCH} "Plugin audio ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_URDU} "ARA2 آڈیو پلگ اِن (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_INDONESIAN} "Plugin audio ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_ITALIAN} "Plugin audio ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_KOREAN} "ARA2 오디오 플러그인 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_TURKISH} "ARA2 ses eklentisi (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_VIETNAMESE} "Plugin âm thanh ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_THAI} "ปลั๊กอินเสียง ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_POLISH} "Wtyczka audio ARA2 (RynthVX ARA.vst3)"
+LangString pluginsAra2 ${LANG_DUTCH} "ARA2-audioplugin (RynthVX ARA.vst3)"
 
 !macro SetContext
   !if "${INSTALLMODE}" == "currentUser"

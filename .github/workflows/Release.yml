@@ -217,7 +217,7 @@ jobs:
 
             ### 安装方式
             - **推荐**：直接运行 `${{ steps.installer.outputs.installer_name }}`。安装向导会：
-              - 提示选择安装语言（English / 简体中文）
+              - 提示选择安装语言（22 种，含简体 / 繁体中文；默认 English）
               - 允许自定义安装目录
               - 用勾选框选择安装 `RynthVX Plugin.vst3`（VST3 乐器）和/或 `RynthVX ARA.vst3`（ARA2）
               - 把选中的插件安装到 `C:\Program Files\Common Files\VST3`
