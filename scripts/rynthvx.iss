@@ -12,20 +12,16 @@
 ;
 ; What gets installed
 ;   - rynthvx.exe and rynthvx-synth.exe -> the application folder
-;   - optional VST3 / ARA2 plugin bundles:
-;       * VST3 bundle (RynthVX Plugin.vst3) -> the VST3 folder:
-;           administrative install mode ("Install for all users"):
-;               C:\Program Files\Common Files\VST3
-;           non-administrative install mode (default, "Only for me"):
-;               %LOCALAPPDATA%\Programs\Common\VST3
-;       * ARA2 bundle (RynthVX ARA.vst3) -> BOTH the VST3 folder above and the
-;         ARA folder (DAWs look for ARA Region FX plugins there):
-;           administrative install mode:
-;               C:\Program Files\Common Files\ARA
-;           non-administrative install mode:
-;               %LOCALAPPDATA%\Programs\Common\ARA
-;     The default mode needs no Administrator rights (PrivilegesRequired=lowest);
-;     the user opts into the all-users mode from the startup dialog.
+;   - optional VST3 / ARA2 plugin bundles (administrative install mode only):
+;       * VST3 bundle (RynthVX Plugin.vst3) -> C:\Program Files\Common Files\VST3
+;       * ARA2 bundle (RynthVX ARA.vst3) -> BOTH
+;           C:\Program Files\Common Files\VST3 and
+;           C:\Program Files\Common Files\ARA
+;         (DAWs look for ARA Region FX plugins in the ARA folder)
+;     The default mode is administrative (PrivilegesRequired=admin), so Setup
+;     elevates by default. The startup dialog can still switch to the per-user
+;     mode ("Only for me"); in that mode NextButtonClick blocks the plugin
+;     components, so only the main application can be installed.
 ;   - user settings and resources in %LOCALAPPDATA%\RynthVX and
 ;     %LOCALAPPDATA%\RynthV are never written or deleted by setup/uninstall.
 ;
@@ -64,7 +60,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=auto
 DisableWelcomePage=no
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -239,13 +235,36 @@ thai.TypeCustom=การติดตั้งแบบกำหนดเอง
 polish.TypeCustom=Instalacja niestandardowa
 dutch.TypeCustom=Aangepaste installatie
 
+PluginRequiresAdmin=Installing the VST3/ARA plugin components requires administrator rights. Uncheck the plugin components to continue installing the main application, or restart the installer and choose Install for all users.
+simpchinese.PluginRequiresAdmin=安装 VST3/ARA 插件组件需要管理员权限。请取消勾选插件组件以继续安装主程序，或重新启动安装程序并选择“为所有用户安装”。
+tradchinese.PluginRequiresAdmin=安裝 VST3/ARA 外掛元件需要系統管理員權限。請取消勾選外掛元件以繼續安裝主程式，或重新啟動安裝程式並選擇「為所有使用者安裝」。
+spanish.PluginRequiresAdmin=Instalar los componentes de plugin VST3/ARA requiere privilegios de administrador. Desactive los componentes de plugin para continuar con la instalación de la aplicación principal, o reinicie el instalador y elija Instalar para todos los usuarios.
+hindi.PluginRequiresAdmin=VST3/ARA प्लगइन घटकों को स्थापित करने के लिए प्रशासक अधिकार आवश्यक हैं। मुख्य अनुप्रयोग को स्थापित करना जारी रखने के लिए प्लगइन घटकों का चयन हटाएँ, या इंस्टॉलर को पुनः आरंभ करें और सभी उपयोगकर्ताओं के लिए इंस्टॉल चुनें।
+arabic.PluginRequiresAdmin=يتطلب تثبيت مكوّنات المكوّنات الإضافية VST3/ARA صلاحيات المسؤول. أزل علامة الاختيار عن مكوّنات المكوّنات الإضافية لمتابعة تثبيت التطبيق الرئيسي، أو أعد تشغيل المثبّت واختر التثبيت لجميع المستخدمين.
+bengali.PluginRequiresAdmin=VST3/ARA প্লাগইন উপাদান ইনস্টল করতে প্রশাসক অনুমতি প্রয়োজন। মূল অ্যাপ্লিকেশন ইনস্টল চালিয়ে যেতে প্লাগইন উপাদানগুলোর টিকচিহ্ন সরিয়ে দিন, অথবা ইনস্টলার পুনরায় চালু করে সব ব্যবহারকারীর জন্য ইনস্টল নির্বাচন করুন।
+portuguese.PluginRequiresAdmin=Instalar os componentes de plugin VST3/ARA requer privilégios de administrador. Desmarque os componentes de plugin para continuar a instalação da aplicação principal, ou reinicie o instalador e escolha Instalar para todos os utilizadores.
+portuguesebr.PluginRequiresAdmin=Instalar os componentes de plugin VST3/ARA requer privilégios de administrador. Desmarque os componentes de plugin para continuar a instalação do aplicativo principal, ou reinicie o instalador e escolha Instalar para todos os usuários.
+russian.PluginRequiresAdmin=Для установки компонентов плагинов VST3/ARA требуются права администратора. Снимите флажки с компонентов плагинов, чтобы продолжить установку основного приложения, или перезапустите установщик и выберите вариант Установить для всех пользователей.
+japanese.PluginRequiresAdmin=VST3/ARA プラグインコンポーネントをインストールするには管理者権限が必要です。メインアプリケーションのインストールを続けるにはプラグインコンポーネントのチェックを外すか、インストーラーを再起動して [すべてのユーザー用にインストール] を選択してください。
+german.PluginRequiresAdmin=Für die Installation der VST3/ARA-Plugin-Komponenten sind Administratorrechte erforderlich. Deaktivieren Sie die Plugin-Komponenten, um die Installation der Hauptanwendung fortzusetzen, oder starten Sie Setup neu und wählen Sie Für alle Benutzer installieren.
+french.PluginRequiresAdmin=L'installation des composants de plugin VST3/ARA nécessite des droits d'administrateur. Décochez les composants de plugin pour poursuivre l'installation de l'application principale, ou redémarrez le programme d'installation et choisissez Installer pour tous les utilisateurs.
+urdu.PluginRequiresAdmin=VST3/ARA پلگ اِن اجزاء انسٹال کرنے کے لیے منتظم کے حقوق درکار ہیں۔ مرکزی ایپلیکیشن انسٹال کرنا جاری رکھنے کے لیے پلگ اِن اجزاء کا انتخاب ہٹا دیں، یا انسٹالر دوبارہ شروع کریں اور تمام صارفین کے لیے انسٹال منتخب کریں۔
+indonesian.PluginRequiresAdmin=Menginstal komponen plugin VST3/ARA memerlukan hak administrator. Hapus centang komponen plugin untuk melanjutkan pemasangan aplikasi utama, atau jalankan ulang installer dan pilih Instal untuk semua pengguna.
+italian.PluginRequiresAdmin=L'installazione dei componenti plugin VST3/ARA richiede privilegi di amministratore. Deseleziona i componenti plugin per continuare l'installazione dell'applicazione principale, oppure riavvia il programma di installazione e scegli Installa per tutti gli utenti.
+korean.PluginRequiresAdmin=VST3/ARA 플러그인 구성 요소를 설치하려면 관리자 권한이 필요합니다. 기본 애플리케이션 설치를 계속하려면 플러그인 구성 요소 선택을 해제하거나 설치 관리자를 다시 시작하고 모든 사용자용으로 설치를 선택하세요.
+turkish.PluginRequiresAdmin=VST3/ARA eklenti bileşenlerini yüklemek yönetici hakları gerektirir. Ana uygulamayı yüklemeye devam etmek için eklenti bileşenlerinin işaretini kaldırın veya yükleyiciyi yeniden başlatıp Tüm kullanıcılar için yükle seçeneğini seçin.
+vietnamese.PluginRequiresAdmin=Cài đặt các thành phần plugin VST3/ARA cần quyền quản trị viên. Bỏ chọn các thành phần plugin để tiếp tục cài đặt ứng dụng chính, hoặc khởi động lại trình cài đặt và chọn Cài đặt cho tất cả người dùng.
+thai.PluginRequiresAdmin=การติดตั้งคอมโพเนนต์ปลั๊กอิน VST3/ARA ต้องใช้สิทธิ์ผู้ดูแลระบบ ยกเลิกการเลือกคอมโพเนนต์ปลั๊กอินเพื่อดำเนินการติดตั้งแอปพลิเคชันหลักต่อ หรือเริ่มโปรแกรมติดตั้งใหม่แล้วเลือกติดตั้งสำหรับผู้ใช้ทั้งหมด
+polish.PluginRequiresAdmin=Instalacja komponentów wtyczek VST3/ARA wymaga uprawnień administratora. Odznacz komponenty wtyczek, aby kontynuować instalację głównej aplikacji, lub uruchom ponownie instalator i wybierz opcję Zainstaluj dla wszystkich użytkowników.
+dutch.PluginRequiresAdmin=Voor het installeren van de VST3/ARA-pluginonderdelen zijn beheerdersrechten vereist. Schakel de pluginonderdelen uit om de installatie van de hoofdtoepassing voort te zetten, of start Setup opnieuw en kies Installeren voor alle gebruikers.
+
 [Code]
 function GetVst3Dir(Param: String): String;
 begin
-  { Administrative install mode ("all users"): write to the machine-wide
-    VST3 folder, which is writable because Setup is elevated in this mode.
-    Non-administrative mode (the default, "only for me"): write to the
-    per-user VST3 folder, which needs no elevation at all. }
+  { Administrative install mode ("all users", the default): write to the
+    machine-wide VST3 folder, which is writable because Setup is elevated.
+    Non-administrative mode ("Only for me"): write to the per-user VST3
+    folder (NextButtonClick blocks plugin components in this mode). }
   if IsAdminInstallMode then
     Result := ExpandConstant('{commoncf64}\VST3')
   else
@@ -254,12 +273,25 @@ end;
 
 function GetAraDir(Param: String): String;
 begin
-  { Administrative install mode ("all users"): write to the machine-wide
-    ARA folder, which is writable because Setup is elevated in this mode.
-    Non-administrative mode (the default, "only for me"): write to the
-    per-user ARA folder, which needs no elevation at all. }
+  { Administrative install mode ("all users", the default): write to the
+    machine-wide ARA folder, which is writable because Setup is elevated.
+    Non-administrative mode ("Only for me"): write to the per-user ARA
+    folder (NextButtonClick blocks plugin components in this mode). }
   if IsAdminInstallMode then
     Result := ExpandConstant('{commoncf64}\ARA')
   else
     Result := ExpandConstant('{usercf}\ARA');
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpSelectComponents) and (not IsAdminInstallMode) then
+  begin
+    if IsComponentSelected('ara') or IsComponentSelected('vst3') then
+    begin
+      MsgBox(ExpandConstant('{cm:PluginRequiresAdmin}'), mbError, MB_OK);
+      Result := False;
+    end;
+  end;
 end;
