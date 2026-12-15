@@ -102,11 +102,11 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 ```
 
 产物为 `dist\rynthvx-<版本>-<commit>-x64-setup.exe`，其中 `<commit>` 是 7 位 Git 短哈希
-（不在 git 仓库中构建时为 `local`，也可用 `-CommitHash <hash>` 指定）。默认按当前用户安装，
-不需要管理员权限：VST3 插件写入 `%LOCALAPPDATA%\Programs\Common\VST3`，ARA2 插件同时写入
-`%LOCALAPPDATA%\Programs\Common\VST3` 与 `%LOCALAPPDATA%\Programs\Common\ARA`；
-在启动对话框选择“为所有用户安装”时会提权，主程序装到 `Program Files\RynthVX`，插件写入
-`C:\Program Files\Common Files\VST3`，ARA2 插件同时写入 `C:\Program Files\Common Files\ARA`。
+（不在 git 仓库中构建时为 `local`，也可用 `-CommitHash <hash>` 指定）。安装包默认以管理员权限
+安装（UAC 提权）：主程序装到 `Program Files\RynthVX`，VST3 插件写入
+`C:\Program Files\Common Files\VST3`，ARA2 插件同时写入 `C:\Program Files\Common Files\VST3` 与
+`C:\Program Files\Common Files\ARA`。启动对话框仍可选择“仅为我安装”（per-user 模式），但该模式下
+VST3/ARA 插件组件会被拦截，只能安装主程序。
 `%LOCALAPPDATA%\RynthVX`（设置）与 `%LOCALAPPDATA%\RynthV`（资源）不会被安装或卸载程序改动。
 
 ### Linux

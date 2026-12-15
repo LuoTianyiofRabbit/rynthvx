@@ -283,10 +283,10 @@ jobs:
               - 首次启动显示语言选择对话框（22 种，含简体 / 繁体中文；默认 English）
               - 允许自定义安装目录
               - 在“选择组件”页勾选 VST3（`RynthVX Plugin.vst3`）和/或 ARA2（`RynthVX ARA.vst3`）
-              - 默认按当前用户安装，无需管理员权限，插件写入 `%LOCALAPPDATA%\Programs\Common\VST3`；
-                ARA 插件同时写入 `%LOCALAPPDATA%\Programs\Common\ARA`。
-                启动时选择“为所有用户安装”会提权，主程序装到 `Program Files\RynthVX`，插件写入
+              - 默认以管理员权限安装（UAC 提权），主程序装到 `Program Files\RynthVX`，插件写入
                 `C:\Program Files\Common Files\VST3`，ARA 插件同时写入 `C:\Program Files\Common Files\ARA`
+              - 启动对话框仍可选择“仅为我安装”（per-user 模式），但该模式下 VST3/ARA 插件组件会被拦截，
+                只能安装主程序
             - 静默安装（Inno Setup）：`${{ steps.installer.outputs.installer_name }} /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
               （默认安装两个插件；`/COMPONENTS="vst3"` 或 `/COMPONENTS="ara"` 可只装一个）。
             - 旧版 NSIS 后端回退：`workflow_dispatch` 时把 `installer` 选为 `nsis`。

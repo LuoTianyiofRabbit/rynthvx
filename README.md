@@ -104,14 +104,14 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 
 The result is `dist\rynthvx-<version>-<commit>-x64-setup.exe`, where `<commit>` is
 the 7-character short Git hash (`local` when built outside a git checkout; pass
-`-CommitHash <hash>` to override). By default the installer runs in per-user mode
-without Administrator rights; it writes the VST3 plugin to
-`%LOCALAPPDATA%\Programs\Common\VST3` and the ARA2 bundle to both
-`%LOCALAPPDATA%\Programs\Common\VST3` and `%LOCALAPPDATA%\Programs\Common\ARA`.
-Choosing "Install for all users" in the startup dialog elevates and writes them
-to `C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\ARA`.
-User data under `%LOCALAPPDATA%\RynthVX` and `%LOCALAPPDATA%\RynthV` is never
-touched by setup or uninstall.
+`-CommitHash <hash>` to override). By default the installer runs in administrative
+mode (UAC elevation) and writes the VST3 plugin to `C:\Program Files\Common Files\VST3`
+and the ARA2 bundle to both `C:\Program Files\Common Files\VST3` and
+`C:\Program Files\Common Files\ARA`. The startup dialog can still switch to the
+per-user mode ("Only for me"), but in that mode the VST3/ARA plugin components are
+blocked and only the main application can be installed. User data under
+`%LOCALAPPDATA%\RynthVX` and `%LOCALAPPDATA%\RynthV` is never touched by setup
+or uninstall.
 
 ### Linux
 
