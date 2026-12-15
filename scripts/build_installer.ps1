@@ -8,7 +8,7 @@ Steps performed (each can be skipped):
                                                           target\release\rynthvx-synth.exe
   2. cargo build --release --locked -p rynthv_plugin_vst3 -p rynthv_ara_vst3
   3. scripts\package_vst3.ps1 -Profile release        -> target\vst3\*.vst3
-  4. ISCC.exe scripts\rynthvx.iss                     -> dist\RynthVX-<version>-Setup.exe
+  4. ISCC.exe scripts\rynthvx.iss                     -> dist\rynthvx-<version>-<commit>-x64-setup.exe
 
 ISCC.exe is located through -IsccPath, then INNO_SETUP_ISCC, PATH, the usual
 Inno Setup 6/7 install folders and the uninstall registry entries. Requires
@@ -17,6 +17,7 @@ Inno Setup 6.6 or newer.
 [CmdletBinding()]
 param(
     [string]$Version,
+    [string]$CommitHash = "",
     [switch]$SkipCargoBuild,
     [switch]$SkipPluginBuild,
     [switch]$SkipVst3Packaging,
@@ -109,6 +110,23 @@ try {
     }
     Write-Host "RynthVX version: $Version"
 
+    if (-not $CommitHash) {
+        Push-Location $repoRoot
+        try {
+            $gitHash = & git rev-parse --short=7 HEAD 2>$null
+            if ($LASTEXITCODE -eq 0 -and $gitHash) {
+                $CommitHash = ($gitHash | Select-Object -First 1).Trim()
+            } else {
+                $CommitHash = "local"
+            }
+        } catch {
+            $CommitHash = "local"
+        } finally {
+            Pop-Location
+        }
+    }
+    Write-Host "Commit hash: $CommitHash"
+
     if (-not $SkipCargoBuild) {
         Push-Location $repoRoot
         try {
@@ -148,7 +166,7 @@ try {
     Write-Host "Using ISCC: $iscc"
 
     $scriptPath = Join-Path $PSScriptRoot "rynthvx.iss"
-    $installerPath = Join-Path $repoRoot ("dist\RynthVX-" + $Version + "-Setup.exe")
+    $installerPath = Join-Path $repoRoot ("dist\rynthvx-" + $Version + "-" + $CommitHash + "-x64-setup.exe")
     $distDir = Split-Path $installerPath -Parent
     if (-not (Test-Path -LiteralPath $distDir)) {
         New-Item -ItemType Directory -Force -Path $distDir | Out-Null
@@ -159,7 +177,7 @@ try {
 
     Push-Location $repoRoot
     try {
-        Invoke-External -FilePath $iscc -Arguments @("/Qp", "/DMyAppVersion=$Version", $scriptPath)
+        Invoke-External -FilePath $iscc -Arguments @("/Qp", "/DMyAppVersion=$Version", "/DCommitHash=$CommitHash", $scriptPath)
     } finally {
         Pop-Location
     }
