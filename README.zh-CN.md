@@ -84,6 +84,28 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install_vst3.ps1
 
 请以管理员身份打开 PowerShell 运行 `install_vst3.ps1`，以将 `target\vst3\` 中的插件包复制到 `C:\Program Files\Common Files\VST3`。
 
+#### Windows 安装包（Inno Setup）
+
+需要 [Inno Setup](https://jrsoftware.org/isdl.php) 6.6 或更新版本（`ISCC.exe`）。
+CI 通过 winget 安装；本地请自行安装，或用 `INNO_SETUP_ISCC` 指向 `ISCC.exe`。
+安装包支持 22 种界面语言（默认 English，含简体中文 / 繁体中文等）、可选的
+VST3/ARA2 组件，以及自定义安装目录。
+
+先编译主程序与插件并打包 VST3 目录，再生成安装包（`scripts\build_installer.ps1`
+会依次执行下面的步骤）：
+
+```powershell
+cargo build --release --locked --bins
+cargo build --release --locked -p rynthv_plugin_vst3 -p rynthv_ara_vst3
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile release
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
+```
+
+产物为 `dist\RynthVX-<版本>-Setup.exe`。默认按当前用户安装，不需要管理员权限，可选插件写入
+`%LOCALAPPDATA%\Programs\Common\VST3`；在启动对话框选择“为所有用户安装”时会提权，主程序装到
+`Program Files\RynthVX`，插件写入 `C:\Program Files\Common Files\VST3`。
+`%LOCALAPPDATA%\RynthVX`（设置）与 `%LOCALAPPDATA%\RynthV`（资源）不会被安装或卸载程序改动。
+
 ### Linux
 
 支持 X11 与 Wayland，渲染后端可使用 Vulkan 或 OpenGL。Ubuntu 24.04 参考命令如下：

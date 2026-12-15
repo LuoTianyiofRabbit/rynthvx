@@ -84,6 +84,31 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install_vst3.ps1
 
 Run `install_vst3.ps1` from an Administrator PowerShell prompt to copy the bundles from `target\vst3\` into `C:\Program Files\Common Files\VST3`.
 
+#### Windows installer (Inno Setup)
+
+Requires [Inno Setup](https://jrsoftware.org/isdl.php) 6.6 or newer (`ISCC.exe`).
+The CI installs it with winget; locally install it, or point `INNO_SETUP_ISCC` at
+`ISCC.exe`. The installer offers 22 UI languages (English default, Simplified and
+Traditional Chinese, etc.), optional VST3/ARA2 components, and a custom install
+directory.
+
+Build the main binaries and plugin bundles, then compile the installer
+(`scripts\build_installer.ps1` runs the steps below):
+
+```powershell
+cargo build --release --locked --bins
+cargo build --release --locked -p rynthv_plugin_vst3 -p rynthv_ara_vst3
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile release
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
+```
+
+The result is `dist\RynthVX-<version>-Setup.exe`. By default the installer runs
+in per-user mode without Administrator rights and writes the optional plugins to
+`%LOCALAPPDATA%\Programs\Common\VST3`; choosing "Install for all users" in the
+startup dialog elevates and writes them to `C:\Program Files\Common Files\VST3`.
+User data under `%LOCALAPPDATA%\RynthVX` and `%LOCALAPPDATA%\RynthV` is never
+touched by setup or uninstall.
+
 ### Linux
 
 Supports X11 and Wayland, using Vulkan or OpenGL. Example build commands for Ubuntu 24.04:

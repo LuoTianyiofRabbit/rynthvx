@@ -1,4 +1,5 @@
 target/
+/dist/
 /analysis/
 *.tmp
 node_modules/
