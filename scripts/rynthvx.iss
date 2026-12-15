@@ -8,11 +8,18 @@
 ;
 ; What gets installed
 ;   - rynthvx.exe and rynthvx-synth.exe -> the application folder
-;   - optional VST3 / ARA2 plugin bundles -> the VST3 folder:
-;       * administrative install mode ("Install for all users"):
-;           C:\Program Files\Common Files\VST3
-;       * non-administrative install mode (default, "Only for me"):
-;           %LOCALAPPDATA%\Programs\Common\VST3
+;   - optional VST3 / ARA2 plugin bundles:
+;       * VST3 bundle (RynthVX Plugin.vst3) -> the VST3 folder:
+;           administrative install mode ("Install for all users"):
+;               C:\Program Files\Common Files\VST3
+;           non-administrative install mode (default, "Only for me"):
+;               %LOCALAPPDATA%\Programs\Common\VST3
+;       * ARA2 bundle (RynthVX ARA.vst3) -> BOTH the VST3 folder above and the
+;         ARA folder (DAWs look for ARA Region FX plugins there):
+;           administrative install mode:
+;               C:\Program Files\Common Files\ARA
+;           non-administrative install mode:
+;               %LOCALAPPDATA%\Programs\Common\ARA
 ;     The default mode needs no Administrator rights (PrivilegesRequired=lowest);
 ;     the user opts into the all-users mode from the startup dialog.
 ;   - user settings and resources in %LOCALAPPDATA%\RynthVX and
@@ -110,9 +117,13 @@ Source: "..\target\release\rynthvx.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\target\release\rynthvx-synth.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; VST3 / ARA2 bundles are directory trees; recursesubdirs/createallsubdirs
 ; preserves Contents\x86_64-win, Contents\Resources, desktop.ini and so on.
-; GetVst3Dir (below) picks the machine-wide or per-user VST3 folder.
+; GetVst3Dir / GetAraDir (below) pick the machine-wide or per-user folders.
 Source: "..\target\vst3\RynthVX Plugin.vst3\*"; DestDir: "{code:GetVst3Dir}\RynthVX Plugin.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
+; The ARA2 bundle also goes into the ARA folder: DAWs discover ARA plugins
+; (Region FX / Event FX) there. In the VST3 folder alone it is only seen as a
+; regular VST3 plugin, which makes ARA initialization fail.
 Source: "..\target\vst3\RynthVX ARA.vst3\*"; DestDir: "{code:GetVst3Dir}\RynthVX ARA.vst3"; Components: ara; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\target\vst3\RynthVX ARA.vst3\*"; DestDir: "{code:GetAraDir}\RynthVX ARA.vst3"; Components: ara; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\rynthvx.exe"; WorkingDir: "{app}"
@@ -123,8 +134,9 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\rynthvx.exe"; WorkingDir: "
 Filename: "{app}\rynthvx.exe"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 ; No [UninstallDelete] / [UninstallRun] entries on purpose: the uninstaller
-; removes the files it installed (including the plugin bundles) and must leave
-; %LOCALAPPDATA%\RynthVX (settings) and %LOCALAPPDATA%\RynthV (resources) alone.
+; removes the files it installed (including the plugin bundles, from both the
+; VST3 and ARA folders) and must leave %LOCALAPPDATA%\RynthVX (settings) and
+; %LOCALAPPDATA%\RynthV (resources) alone.
 
 [CustomMessages]
 PluginVst3=VST3 instrument (RynthVX Plugin.vst3)
@@ -230,4 +242,16 @@ begin
     Result := ExpandConstant('{commoncf64}\VST3')
   else
     Result := ExpandConstant('{usercf}\VST3');
+end;
+
+function GetAraDir(Param: String): String;
+begin
+  { Administrative install mode ("all users"): write to the machine-wide
+    ARA folder, which is writable because Setup is elevated in this mode.
+    Non-administrative mode (the default, "only for me"): write to the
+    per-user ARA folder, which needs no elevation at all. }
+  if IsAdminInstallMode then
+    Result := ExpandConstant('{commoncf64}\ARA')
+  else
+    Result := ExpandConstant('{usercf}\ARA');
 end;
