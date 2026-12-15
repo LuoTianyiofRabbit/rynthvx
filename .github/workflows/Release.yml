@@ -67,6 +67,14 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "Version: $version"
 
+      - name: Read commit hash
+        id: commit
+        shell: pwsh
+        run: |
+          $hash = (git rev-parse --short=7 HEAD).Trim()
+          "hash=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Commit: $hash"
+
       # ---------- 主程序二进制 ----------
       - name: Build main binary
         run: cargo build --release --locked --bins
@@ -95,7 +103,7 @@ jobs:
 
           # 便于后续步骤和用户便携使用：额外打一个 zip
           $version   = "${{ steps.version.outputs.version }}"
-          $shortSha  = (git rev-parse HEAD).Trim().Substring(0, 7)
+          $shortSha  = "${{ steps.commit.outputs.hash }}"
           $zipName   = "rynthvx-$version-$shortSha-vst3-x86_64.zip"
           Compress-Archive -Path $bundles.FullName -DestinationPath "target/$zipName" -Force
           Write-Host "Created zip: target/$zipName"
@@ -128,7 +136,7 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.installer != 'nsis' }}
         shell: pwsh
         run: |
-          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1 -Version "${{ steps.version.outputs.version }}" -SkipCargoBuild -SkipPluginBuild -SkipVst3Packaging
+          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1 -Version "${{ steps.version.outputs.version }}" -CommitHash "${{ steps.commit.outputs.hash }}" -SkipCargoBuild -SkipPluginBuild -SkipVst3Packaging
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # ---------- cargo-packager + NSIS 回退（workflow_dispatch installer=nsis） ----------
@@ -192,7 +200,7 @@ jobs:
           }
           $version = "${{ steps.version.outputs.version }}"
           $fullSha = (git rev-parse HEAD).Trim()
-          $shortSha = $fullSha.Substring(0, 7)
+          $shortSha = "${{ steps.commit.outputs.hash }}"
           if ($backend -eq "nsis") {
             $setup = Get-ChildItem "target/release" -Filter "*-setup.exe" | Select-Object -First 1
             if (-not $setup) {
@@ -203,7 +211,7 @@ jobs:
             Rename-Item -LiteralPath $setup.FullName -NewName $newName
             $installerPath = "target/release/$newName"
           } else {
-            $installerPath = "dist/RynthVX-$version-Setup.exe"
+            $installerPath = "dist/rynthvx-$version-$shortSha-x64-setup.exe"
             if (-not (Test-Path -LiteralPath $installerPath)) {
               Write-Error "Inno Setup installer not found: $installerPath"
               exit 1
@@ -276,13 +284,16 @@ jobs:
               - 允许自定义安装目录
               - 在“选择组件”页勾选 VST3（`RynthVX Plugin.vst3`）和/或 ARA2（`RynthVX ARA.vst3`）
               - 默认按当前用户安装，无需管理员权限，插件写入 `%LOCALAPPDATA%\Programs\Common\VST3`；
+                ARA 插件同时写入 `%LOCALAPPDATA%\Programs\Common\ARA`。
                 启动时选择“为所有用户安装”会提权，主程序装到 `Program Files\RynthVX`，插件写入
-                `C:\Program Files\Common Files\VST3`
+                `C:\Program Files\Common Files\VST3`，ARA 插件同时写入 `C:\Program Files\Common Files\ARA`
             - 静默安装（Inno Setup）：`${{ steps.installer.outputs.installer_name }} /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
               （默认安装两个插件；`/COMPONENTS="vst3"` 或 `/COMPONENTS="ara"` 可只装一个）。
             - 旧版 NSIS 后端回退：`workflow_dispatch` 时把 `installer` 选为 `nsis`。
             - **便携/手动**：解压 `${{ steps.vst3.outputs.vst3_zip_name }}`，把两个 `.vst3` 复制到
-              `C:\Program Files\Common Files\VST3`（或 `%LOCALAPPDATA%\Programs\Common\VST3`），或运行 `scripts\install_vst3.ps1`。
+              `C:\Program Files\Common Files\VST3`（或 `%LOCALAPPDATA%\Programs\Common\VST3`），
+              并把 `RynthVX ARA.vst3` 另复制一份到 `C:\Program Files\Common Files\ARA`
+              （或 `%LOCALAPPDATA%\Programs\Common\ARA`），或运行 `scripts\install_vst3.ps1`。
           files: |
             ${{ steps.installer.outputs.installer_path }}
             ${{ steps.vst3.outputs.vst3_zip_path }}

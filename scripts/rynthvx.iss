@@ -2,7 +2,11 @@
 ; RynthVX Windows installer - Inno Setup script
 ;
 ; Build with scripts\build_installer.ps1, or directly:
-;   iscc /Qp /DMyAppVersion=1.1.0 scripts\rynthvx.iss
+;   iscc /Qp /DMyAppVersion=1.1.0 /DCommitHash=abc1234 scripts\rynthvx.iss
+;   (CommitHash defaults to "local" when not supplied)
+;
+; Output: dist\rynthvx-<version>-<commit>-x64-setup.exe
+;   (OutputBaseFilename = rynthvx-{#MyAppVersion}-{#CommitHash}-x64-setup)
 ;
 ; Requires Inno Setup 6.6 or newer (WizardStyle=modern dynamic).
 ;
@@ -39,6 +43,10 @@
   #define MyAppName "RynthVX"
 #endif
 
+#ifndef CommitHash
+  #define CommitHash "local"
+#endif
+
 [Setup]
 AppId=RynthVX
 AppName={#MyAppName}
@@ -64,7 +72,7 @@ WizardStyle=modern dynamic
 Compression=lzma2/ultra64
 SolidCompression=yes
 OutputDir=..\dist
-OutputBaseFilename={#MyAppName}-{#MyAppVersion}-Setup
+OutputBaseFilename=rynthvx-{#MyAppVersion}-{#CommitHash}-x64-setup
 SetupIconFile=..\assets\branding\app-icon.ico
 UninstallDisplayIcon={app}\rynthvx.exe
 UninstallDisplayName={#MyAppName}

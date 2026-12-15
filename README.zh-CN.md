@@ -82,7 +82,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile 
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install_vst3.ps1
 ```
 
-请以管理员身份打开 PowerShell 运行 `install_vst3.ps1`，以将 `target\vst3\` 中的插件包复制到 `C:\Program Files\Common Files\VST3`。
+请以管理员身份打开 PowerShell 运行 `install_vst3.ps1`：`RynthVX Plugin.vst3` 会复制到 `C:\Program Files\Common Files\VST3`，`RynthVX ARA.vst3` 会同时复制到 `C:\Program Files\Common Files\VST3` 与 `C:\Program Files\Common Files\ARA`。
 
 #### Windows 安装包（Inno Setup）
 
@@ -101,9 +101,12 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile 
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 ```
 
-产物为 `dist\RynthVX-<版本>-Setup.exe`。默认按当前用户安装，不需要管理员权限，可选插件写入
-`%LOCALAPPDATA%\Programs\Common\VST3`；在启动对话框选择“为所有用户安装”时会提权，主程序装到
-`Program Files\RynthVX`，插件写入 `C:\Program Files\Common Files\VST3`。
+产物为 `dist\rynthvx-<版本>-<commit>-x64-setup.exe`，其中 `<commit>` 是 7 位 Git 短哈希
+（不在 git 仓库中构建时为 `local`，也可用 `-CommitHash <hash>` 指定）。默认按当前用户安装，
+不需要管理员权限：VST3 插件写入 `%LOCALAPPDATA%\Programs\Common\VST3`，ARA2 插件同时写入
+`%LOCALAPPDATA%\Programs\Common\VST3` 与 `%LOCALAPPDATA%\Programs\Common\ARA`；
+在启动对话框选择“为所有用户安装”时会提权，主程序装到 `Program Files\RynthVX`，插件写入
+`C:\Program Files\Common Files\VST3`，ARA2 插件同时写入 `C:\Program Files\Common Files\ARA`。
 `%LOCALAPPDATA%\RynthVX`（设置）与 `%LOCALAPPDATA%\RynthV`（资源）不会被安装或卸载程序改动。
 
 ### Linux

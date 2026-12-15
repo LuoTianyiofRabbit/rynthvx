@@ -82,7 +82,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile 
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install_vst3.ps1
 ```
 
-Run `install_vst3.ps1` from an Administrator PowerShell prompt to copy the bundles from `target\vst3\` into `C:\Program Files\Common Files\VST3`.
+Run `install_vst3.ps1` from an Administrator PowerShell prompt. It copies `RynthVX Plugin.vst3` into `C:\Program Files\Common Files\VST3`, and `RynthVX ARA.vst3` into both `C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\ARA`.
 
 #### Windows installer (Inno Setup)
 
@@ -102,10 +102,14 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile 
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 ```
 
-The result is `dist\RynthVX-<version>-Setup.exe`. By default the installer runs
-in per-user mode without Administrator rights and writes the optional plugins to
-`%LOCALAPPDATA%\Programs\Common\VST3`; choosing "Install for all users" in the
-startup dialog elevates and writes them to `C:\Program Files\Common Files\VST3`.
+The result is `dist\rynthvx-<version>-<commit>-x64-setup.exe`, where `<commit>` is
+the 7-character short Git hash (`local` when built outside a git checkout; pass
+`-CommitHash <hash>` to override). By default the installer runs in per-user mode
+without Administrator rights; it writes the VST3 plugin to
+`%LOCALAPPDATA%\Programs\Common\VST3` and the ARA2 bundle to both
+`%LOCALAPPDATA%\Programs\Common\VST3` and `%LOCALAPPDATA%\Programs\Common\ARA`.
+Choosing "Install for all users" in the startup dialog elevates and writes them
+to `C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\ARA`.
 User data under `%LOCALAPPDATA%\RynthVX` and `%LOCALAPPDATA%\RynthV` is never
 touched by setup or uninstall.
 
