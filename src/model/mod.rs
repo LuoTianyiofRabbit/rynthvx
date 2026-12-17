@@ -28,6 +28,7 @@ pub use project::*;
 pub use retakes::*;
 pub use time::*;
 pub use track_color::*;
+pub use track_type::TrackSource;
 pub use vocal_modes::*;
 pub use vietnamese::*;
 
@@ -57,4 +58,4 @@ pub(crate) mod shared_json {
 mod advanced_note;
 pub use advanced_note::advanced_note_options;
 mod singer;
-pub use singer::{singer_database,effective_singer_database};
+pub use singer:{singer_database,effective_singer_database};
