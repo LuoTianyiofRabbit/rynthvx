@@ -3,16 +3,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct TrackSource {
+pub(crate) struct TrackSource {
     instrument: Option<InstrumentTrack>,
     rocoflex: Option<RocoflexTrack>,
 }
 
 impl Track {
-    /// The persisted source of the alternate track type, if the track was
-    /// switched between voice and instrument before.
-    pub fn alternate_track_source(&self) -> Option<&TrackSource> {
-        self.alternate_track_source.as_ref()
+    pub fn has_alternate_track_source(&self) -> bool {
+        self.alternate_track_source.is_some()
     }
 
     pub fn switch_note_track_type(&mut self) -> Result<(), String> {
