@@ -34,6 +34,13 @@ pub struct ScorePhone {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreNote {
+    /// First vowel or diphthong in the editor alphabet, before model conversion.
+    /// The position excludes any synthetic rest separator.
+    #[serde(skip)]
+    pub(crate) gap_core: Option<usize>,
+    /// Original note length before model frame rounding and rest absorption.
+    #[serde(skip)]
+    pub(crate) written_duration_seconds: Option<f64>,
     #[serde(skip)]
     pub(crate) dictionary_fallback: bool,
     #[serde(default)]
@@ -214,7 +221,8 @@ impl ExplicitScore {
                 || note.duration_seconds <= 0.0
                 || !note.pitch.is_finite()
                 || !(0.0..=127.0).contains(&note.pitch)
-                || (note.phones.is_empty() && note.kind != 2)
+                || (note.phones.is_empty() && note.kind != 2
+                    && !(note.kind == 0 && note.source_note_id.is_some() && note.parts == 1))
                 || note.parts == 0
                 || note.part_index >= note.parts
             {

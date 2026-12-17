@@ -184,24 +184,41 @@ impl ExplicitScore {
                 "Overlapping notes within one synthesis owner are not supported",
             ));
         }
+        let cumulative_clock = family == VoiceFamily::Sv1;
+        let mut timed_notes = Vec::with_capacity(sources.len());
+        let mut notes = Vec::with_capacity(sources.len());
+        for (begin, end, note) in sources {
+            let begin_seconds = seconds_at(&input.tempo, GlobalBlick(begin))?;
+            let end_seconds = seconds_at(&input.tempo, GlobalBlick(end))?;
+            let (begin_time, end_time) = if cumulative_clock {
+                (begin_seconds, end_seconds)
+            } else {
+                (quantized_seconds(begin_seconds)?, quantized_seconds(end_seconds)?)
+            };
+            // A note with no model frames must not consume a syllable or shift later notes.
+            if !cumulative_clock && begin_time == end_time {
+                continue;
+            }
+            if end_time <= begin_time {
+                return Err(VoiceError::new(format!(
+                    "Note {} is shorter than one model frame",
+                    note.id
+                )));
+            }
+            notes.push(note);
+            timed_notes.push((begin_seconds, end_seconds, begin_time, end_time));
+        }
         let pronunciations = super::pronunciation::resolve_owner(
-            &sources.iter().map(|(_,_,note)| *note).collect::<Vec<_>>(), language,
-            input, lexicon, duration_tree, family)?;
+            &notes, language, input, lexicon, duration_tree, family)?;
         let (publication_begin, publication_end) = input.publication_bounds();
         let visible_begin_seconds = seconds_at(&input.tempo, publication_begin)?;
         let visible_end_seconds = publication_end
             .map(|end| seconds_at(&input.tempo, end))
             .transpose()?;
-        let start_seconds = sources
-            .first()
-            .map(|(begin, _, _)| seconds_at(&input.tempo, GlobalBlick(*begin)))
-            .transpose()?
-            .unwrap_or(visible_begin_seconds);
-        let cumulative_clock = family == VoiceFamily::Sv1;
-        let initial_time = if cumulative_clock {
-            start_seconds
-        } else {
-            quantized_seconds(start_seconds)?
+        let (start_seconds, initial_time) = match timed_notes.first() {
+            Some(&(start, _, time, _)) => (start, time),
+            None if cumulative_clock => (visible_begin_seconds, visible_begin_seconds),
+            None => (visible_begin_seconds, quantized_seconds(visible_begin_seconds)?),
         };
         let mut score = Self {
             vocal_modes: crate::synthesis::vocal_modes::from_owner(input, family)?,
@@ -213,29 +230,11 @@ impl ExplicitScore {
         let mut previous_time = initial_time;
         let mut previous_end_seconds = start_seconds;
         let mut previous_pitch = 60.0;
-        for ((begin, end, note), pronunciation) in sources.into_iter().zip(pronunciations) {
+        for ((note, timing), pronunciation) in notes.into_iter().zip(timed_notes).zip(pronunciations) {
             let super::pronunciation::ResolvedNote { language: note_language, placeholder_language, syllables, vietnamese, kind, error, xsampa, dictionary_fallback,.. } = pronunciation;
-            let begin_seconds = seconds_at(&input.tempo, GlobalBlick(begin))?;
-            let end_seconds = seconds_at(&input.tempo, GlobalBlick(end))?;
-            let begin_time = if cumulative_clock {begin_seconds} else {quantized_seconds(begin_seconds)?};
-            let end_time = if cumulative_clock {end_seconds} else {quantized_seconds(end_seconds)?};
-            let (duration_seconds, gap_seconds) = if cumulative_clock {
-                (
-                    end_seconds - begin_seconds,
-                    begin_seconds - previous_end_seconds,
-                )
-            } else {
-                (
-                    end_time - begin_time,
-                    begin_time - previous_time,
-                )
-            };
-            if end_time <= begin_time {
-                return Err(VoiceError::new(format!(
-                    "Note {} is shorter than one model frame",
-                    note.id
-                )));
-            }
+            let (begin_seconds, end_seconds, begin_time, end_time) = timing;
+            let duration_seconds = end_time - begin_time;
+            let gap_seconds = begin_time - previous_time;
             let pitch = note
                 .pitch
                 .checked_add(input.pitch_offset)
@@ -250,13 +249,16 @@ impl ExplicitScore {
                 &note.musical_type,
                 &note.attributes,
             ).map_err(VoiceError::new)?;
-            let absorbed=family==VoiceFamily::Sv2 && kind!=2
+            let blank = note.lyrics.trim().is_empty() && note.phonemes.trim().is_empty();
+            let absorbed=family==VoiceFamily::Sv2 && kind!=2 && !blank
                 && !matches!(note.lyrics.trim(),"-"|"ー")
                 && !super::gaps::blocked(&barriers,previous_end_seconds,begin_seconds)
                 && super::gaps::absorb(&mut score.notes,gap_seconds);
             if gap_seconds > 0.0 && !absorbed {
 
                 score.notes.push(ScoreNote {
+                    gap_core: None,
+                    written_duration_seconds: None,
                     leading_gap_seconds: 0.0,
                     source_note_id: None,
                     dictionary_fallback: false,
@@ -306,7 +308,7 @@ impl ExplicitScore {
             }
             let parts = u32::try_from(syllables.len())
                 .map_err(|_| VoiceError::new("Too many syllables in one note"))?;
-            if parts == 0 || (kind != 2 && syllables.iter().any(Vec::is_empty)) {
+            if parts == 0 || (kind != 2 && !blank && syllables.iter().any(Vec::is_empty)) {
                 return Err(VoiceError::new(format!("Note {} has no phonemes", note.id)));
             }
             for (part_index, mut tokens) in syllables.into_iter().enumerate() {
@@ -316,6 +318,9 @@ impl ExplicitScore {
                     tokens.insert(0,separator);
                 }
                 score.notes.push(ScoreNote {
+                    gap_core: None,
+                    written_duration_seconds: (family == VoiceFamily::Sv2)
+                        .then_some(end_seconds - begin_seconds),
                     leading_gap_seconds: if absorbed && part_index==0 {gap_seconds}else{0.0},
                     source_note_id: Some(note.id),
                     dictionary_fallback: dictionary_fallback && error.is_none(),
@@ -374,6 +379,9 @@ impl ExplicitScore {
         }
 
         super::vietnamese::drop_stop_releases(&mut score.notes, duration_tree)?;
+        if family == VoiceFamily::Sv2 && score.notes.iter().any(|n| n.leading_gap_seconds > 0.0) {
+            super::gaps::mark_cores(&mut score.notes, lexicon);
+        }
         lexicon.convert_score(&mut score.notes,duration_tree)?;
         Ok(score)
     }
