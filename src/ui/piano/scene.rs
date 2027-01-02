@@ -17,7 +17,7 @@ pub struct SceneGroup {
     pub reference: GroupRef,
     pub notes: Vec<Note>,
     pub(super) pitch_windows: PitchWindows,
-    issues: BTreeMap<u64, String>,
+    pub(super) issues: BTreeMap<u64, String>,
     label_end: i64,
 }
 
@@ -246,7 +246,10 @@ pub fn draw_notes(app: &App, ui: &Ui, canvas: Rect, groups: &[SceneGroup]) {
             let note_clip = r.intersect(painter.clip_rect());
             if app.editor.current_track().is_instrument() {
                 let symbols_start = if app.preferences.editor.show_instrument_note_names {
-                    let label = crate::ui::pitch_name(note.pitch + g.reference.pitch_offset);
+                    let label = app.editor.tuning().map_or_else(
+                        || crate::ui::pitch_name(note.pitch + g.reference.pitch_offset),
+                        |s| s.label(s.nearest(note.base() + f64::from(g.reference.pitch_offset))),
+                    );
                     super::note_label::paint(
                         &painter.with_clip_rect(note_clip),
                         r,
@@ -280,10 +283,7 @@ pub fn draw_notes(app: &App, ui: &Ui, canvas: Rect, groups: &[SceneGroup]) {
         }
     }
 }
-/// Draws group outlines, labels and edge handles. Returns the outlines, which the scrollbars
-/// repaint above their backdrops.
-pub fn headers(app: &mut App, ui: &mut Ui, canvas: Rect, groups: &[SceneGroup]) -> Vec<Shape> {
-    let mut outlines = Vec::new();
+pub fn headers(app: &mut App, ui: &mut Ui, canvas: Rect, groups: &[SceneGroup]) {
     let track = app.editor.track;
     let colors = TrackColors::new(app.editor.current_track());
     let drawing_pitch = app.piano_tool.is_pitch();
@@ -313,8 +313,7 @@ pub fn headers(app: &mut App, ui: &mut Ui, canvas: Rect, groups: &[SceneGroup]) 
             );
         }
         let outline = Shape::rect_stroke(r, 2, Stroke::new(1.0, border), StrokeKind::Inside);
-        painter.add(outline.clone());
-        outlines.push(outline);
+        painter.add(outline);
         let name = app
             .editor
             .project
@@ -463,5 +462,4 @@ pub fn headers(app: &mut App, ui: &mut Ui, canvas: Rect, groups: &[SceneGroup]) 
     if app.group_gesture.as_ref().is_some_and(|g| !g.arrangement) {
         group_edit::update(app, ui.ctx(), None);
     }
-    outlines
 }

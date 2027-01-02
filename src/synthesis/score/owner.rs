@@ -242,7 +242,9 @@ impl ExplicitScore {
                 .filter(|pitch| (0..=127).contains(pitch))
                 .ok_or_else(|| {
                     VoiceError::new(format!("Note {} pitch is outside MIDI range", note.id))
-                })? as f32 + transpose + note.extensions.get("detune").and_then(serde_json::Value::as_f64).unwrap_or(0.0) as f32/100.0;
+                })? as f32
+                + transpose
+                + crate::model::tuning::detune_cents(&note.extensions) as f32 / 100.0;
             if !pitch.is_finite() || !(0.0..=127.0).contains(&pitch) {
                 return Err(VoiceError::new(format!("Note {} transposed pitch is outside MIDI range",note.id)));
             }
@@ -251,11 +253,21 @@ impl ExplicitScore {
                 &note.attributes,
             ).map_err(VoiceError::new)?;
             let blank = note.lyrics.trim().is_empty() && note.phonemes.trim().is_empty();
-            let absorbed=family==VoiceFamily::Sv2 && kind!=2 && !blank
-                && !matches!(note.lyrics.trim(),"-"|"ー")
-                && !super::gaps::blocked(&barriers,previous_end_seconds,begin_seconds)
-                && super::gaps::absorb(&mut score.notes,gap_seconds);
-            if gap_seconds > 0.0 && !absorbed {
+            let mut syllables = super::model_phones::materialize(
+                syllables, note_language, lexicon, duration_tree, xsampa,
+                note.attributes.get("evenSyllableDuration").and_then(serde_json::Value::as_bool) != Some(false),
+            )?;
+            let can_bridge = gap_seconds > 0.0 && kind != 2 && !blank
+                && !matches!(note.lyrics.trim(), "-" | "ー")
+                && !super::gaps::blocked(&barriers, previous_end_seconds, begin_seconds);
+            let absorbed = family == VoiceFamily::Sv2 && can_bridge
+                && super::gaps::absorb(&mut score.notes, gap_seconds);
+            let joined = family == VoiceFamily::Sv1 && can_bridge && kind == 0 && error.is_none()
+                && placeholder_language.is_none()
+                && super::gaps::join_sv1_onset(
+                    &mut score.notes, gap_seconds, syllables.first().map_or(&[], Vec::as_slice), duration_tree,
+                )?;
+            if gap_seconds > 0.0 && !absorbed && !joined {
 
                 score.notes.push(ScoreNote {
                     gap_core: None,
@@ -301,8 +313,6 @@ impl ExplicitScore {
                     breathed_p: false,
                 });
             }
-            let mut syllables = super::model_phones::materialize(syllables, note_language, lexicon, duration_tree, xsampa,
-                note.attributes.get("evenSyllableDuration").and_then(serde_json::Value::as_bool) != Some(false))?;
             if placeholder_language.is_some() {
                 for phone in syllables.iter_mut().flatten() {
                     phone.language = lexicon.default_language_key().to_owned();

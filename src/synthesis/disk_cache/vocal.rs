@@ -30,7 +30,7 @@ use std::{
 
 const MAGIC: &[u8; 4] = b"RVV1";
 // Bump when cached render behavior or the stored representation changes.
-const VOCAL_CACHE_VERSION: u32 = 23;
+const VOCAL_CACHE_VERSION: u32 = 24;
 
 #[derive(Debug)]
 pub(crate) enum VocalCacheHit {
@@ -157,13 +157,15 @@ struct WriteJob {
 /// Computes a stable key from persistent voice fingerprints and render inputs.
 pub(crate) fn cache_key(voice_tag: Option<&str>, input: &OwnerInput) -> Option<u64> {
     let voice_tag = voice_tag?;
+    let mut settings = input.experiments.settings;
+    settings.openutau_editing = false;
     let payload = KeyPayload {
         version: VOCAL_CACHE_VERSION,
         vietnamese_revision: crate::synthesis::score::vietnamese::cache_revision(input),
         rnni_models: crate::synthesis::advanced_dictionary::cache_identity(input),
         voice_tag,
         experiments: KeyExperiments {
-            settings: input.experiments.settings,
+            settings,
             sources: input
                 .experiments
                 .sources

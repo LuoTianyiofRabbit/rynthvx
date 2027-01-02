@@ -1,4 +1,6 @@
 mod background;
+mod tuning;
+pub(crate) use tuning::fine_controls;
 mod background_notes;
 mod canvas;
 mod eraser;
@@ -7,6 +9,7 @@ mod gestures;
 mod instrument_articulations;
 mod keyboard;
 mod lyrics;
+mod manual;
 mod navigation;
 mod note_label;
 mod phonemes;
